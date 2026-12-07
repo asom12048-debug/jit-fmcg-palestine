@@ -1,43 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
-const mocks = vi.hoisted(() => ({
-  findMany: vi.fn(),
-}));
-
-vi.mock("@/lib/prisma", () => ({
-  prisma: { product: { findMany: mocks.findMany } },
-}));
-
+const mocks = vi.hoisted(() => ({ findMany: vi.fn() }));
+vi.mock("@/lib/prisma", () => ({ prisma: { product: { findMany: mocks.findMany } } }));
 import { Prisma } from "@/generated/prisma/client";
 import { GET } from "@/app/api/products/route";
 
 describe("GET /api/products", () => {
   beforeEach(() => mocks.findMany.mockReset());
-
   it("يعيد الأسعار كنصوص والسعر الصافي المحسوب", async () => {
-    mocks.findMany.mockResolvedValue([
-      {
-        id: "p1",
-        name: "منتج",
-        wholesalePrice: new Prisma.Decimal("100"),
-        discountPercentage: new Prisma.Decimal("3.5"),
-        cashbackPercentage: new Prisma.Decimal("2"),
-      },
-    ]);
-
-    const response = await GET();
+    mocks.findMany.mockResolvedValue([{ id: "p1", name: "منتج", wholesalePrice: new Prisma.Decimal("100"), discountPercentage: new Prisma.Decimal("3.5"), cashbackPercentage: new Prisma.Decimal("2") }]);
+    const response = await GET(new Request("http://<scrubbed-url-domain>/api/products"));
     const body = await response.json();
-
     expect(response.status).toBe(200);
-    expect(mocks.findMany).toHaveBeenCalledWith({
-      where: { isActive: true },
-      orderBy: { name: "asc" },
-    });
-    expect(body[0]).toMatchObject({
-      wholesalePrice: "100",
-      discountPercentage: "3.5",
-      cashbackPercentage: "2",
-      netPrice: "96.5",
-    });
+    expect(mocks.findMany).toHaveBeenCalledWith({ where: { isActive: true }, orderBy: { name: "asc" } });
+    expect(body.data[0]).toMatchObject({ wholesalePrice: "100", discountPercentage: "3.5", cashbackPercentage: "2", netPrice: "96.5" });
   });
 });

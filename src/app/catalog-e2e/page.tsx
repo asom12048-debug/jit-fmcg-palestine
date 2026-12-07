@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import RetailerStore from "@/components/retailer-store";
+import { RetailerStore } from "@/components/retailer-store";
 
 export default function CatalogE2EPage() {
   if (process.env.NODE_ENV === "production" && process.env.PLAYWRIGHT_E2E !== "1") notFound();
