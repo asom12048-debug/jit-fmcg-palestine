@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { apiErrorCode } from "@/lib/api-response";
+import { driverDeliveryErrorMessage } from "@/lib/operation-error-messages";
 
 export function Deliver({ orderId, amount }: { orderId: string; amount: string }) {
   const [loading, setLoading] = useState(false);
@@ -12,12 +12,7 @@ export function Deliver({ orderId, amount }: { orderId: string; amount: string }
     try {
       const response = await fetch("/api/driver/confirm-delivery", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ orderId, cashCollected: Number(amount) }) });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        const code = apiErrorCode(body);
-        const message = code === "ORDER_NOT_ASSIGNED" ? "الطلب غير معين لهذه الوردية." : code === "ORDER_OR_SHIFT_CLOSED" ? "الطلب أو الوردية لم يعودا مفتوحين." : code === "CASH_MUST_EQUAL_COD" ? "المبلغ المحصل يجب أن يطابق المبلغ المطلوب." : code === "DELIVERY_ALREADY_CREDITED" ? "تم توثيق هذا التسليم سابقًا." : "تعذر تأكيد التسليم. تحقق من الاتصال وحاول مجددًا.";
-        toast.error(message);
-        return;
-      }
+      if (!response.ok) { toast.error(driverDeliveryErrorMessage(body)); return; }
       toast.success("تم توثيق التسليم والتحصيل بنجاح");
       window.location.reload();
     } catch { toast.error("الاتصال غير متاح حاليًا. لم تُسجل العملية، ويمكنك إعادة المحاولة بأمان."); } finally { setLoading(false); }
