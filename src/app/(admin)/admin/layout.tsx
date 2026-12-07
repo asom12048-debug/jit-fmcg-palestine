@@ -1,6 +1,7 @@
 import "@/app/warehouse.css";
 import "@/app/warehouse-report.css";
 import "@/app/admin.css";
+import "@/app/procurement.css";
 import { requireRole } from "@/lib/authorize";
 import { Shell } from "@/components/shell";
 
