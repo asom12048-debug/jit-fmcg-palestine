@@ -1,0 +1,1 @@
+export default function Loading(){return <main className="shell-container page-content"><p className="sr-only" role="status">جارٍ تحميل المحتوى</p><div className="skeleton-grid" aria-hidden="true">{Array.from({length:6},(_,i)=><div className="skeleton-card" key={i}/>)}</div></main>}

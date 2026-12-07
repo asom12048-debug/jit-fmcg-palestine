@@ -1,0 +1,9 @@
+node_modules
+.next
+.env
+*.log
+.DS_Store
+src/generated/prisma
+.npm-cache/
+npm-cache-offline.tgz
+npm-cache-offline.sha256

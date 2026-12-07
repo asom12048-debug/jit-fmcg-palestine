@@ -1,0 +1,1 @@
+import { requireRole } from "@/lib/authorize";import { Shell } from "@/components/shell";export default async function L({children}:{children:React.ReactNode}){await requireRole(["RETAILER"]);return <Shell title="تطبيق التاجر" links={[{href:"/retailer",label:"المنتجات"},{href:"/retailer/orders",label:"طلباتي"}]}>{children}</Shell>}

@@ -1,0 +1,197 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  RETAILER
+  DRIVER
+  ACCOUNTANT
+  ADMIN
+}
+enum OrderStatus {
+  PENDING_PROCUREMENT
+  LOADED_ON_VEHICLE
+  DELIVERED_PAID
+  POSTPONED_CLOSED
+}
+enum CashbackType {
+  EARNED
+  REDEEMED
+}
+enum ShiftStatus {
+  OPEN
+  ZEROED_OUT
+}
+enum CashTransactionType {
+  SHIFT_OPENING
+  ATM_DEPOSIT
+  CASH_TO_ACCOUNTANT
+  VARIANCE
+}
+
+model User {
+  id String @id @default(cuid())
+  email String @unique
+  passwordHash String
+  name String
+  phone String?
+  image String?
+  role UserRole
+  emailVerified DateTime?
+  retailerStore RetailerStore?
+  driverShifts DriverShift[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([role])
+}
+model RetailerStore {
+  id String @id @default(cuid())
+  ownerId String @unique
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  shopName String
+  city String
+  zone String
+  address String?
+  cashbackBalance Decimal @default(0) @db.Decimal(18,4)
+  creditLimit Decimal @default(0) @db.Decimal(14,2)
+  isActive Boolean @default(true)
+  dailyOrderLimit Int @default(3)
+  maxDailySpend Decimal @default(5000) @db.Decimal(14,2)
+  orderCooldownMinutes Int @default(10)
+  orders Order[]
+  ledger CashbackLedger[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([city, zone])
+  @@index([isActive])
+}
+model Supplier {
+  id String @id @default(cuid())
+  name String
+  phone String?
+  address String?
+  contactPerson String?
+  products Product[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+model Product {
+  id String @id @default(cuid())
+  sku String @unique
+  name String
+  category String
+  barcode String?
+  brand String?
+  unitSize String
+  supplierId String
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  wholesalePrice Decimal @db.Decimal(14,2)
+  discountPercentage Decimal @default(0) @db.Decimal(5,2)
+  cashbackPercentage Decimal @default(0) @db.Decimal(5,2)
+  isActive Boolean @default(true)
+  orderItems OrderItem[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([category])
+  @@index([supplierId, isActive])
+}
+model DriverShift {
+  id String @id @default(cuid())
+  driverId String
+  driver User @relation(fields: [driverId], references: [id], onDelete: Restrict)
+  status ShiftStatus @default(OPEN)
+  totalLoadedValue Decimal @default(0) @db.Decimal(14,2)
+  postponedGoodsValue Decimal @default(0) @db.Decimal(14,2)
+  totalCollectedCash Decimal @default(0) @db.Decimal(14,2)
+  totalAtmDeposits Decimal @default(0) @db.Decimal(14,2)
+  cashHandedToAccountant Decimal @default(0) @db.Decimal(14,2)
+  currentCashInHand Decimal @default(0) @db.Decimal(14,2)
+  varianceAmount Decimal @default(0) @db.Decimal(14,2)
+  openedAt DateTime @default(now())
+  closedAt DateTime?
+  orders Order[]
+  transactions CashTransaction[]
+  alerts CashAlert[]
+  @@index([driverId, status])
+}
+model Order {
+  id String @id @default(cuid())
+  retailerId String
+  retailer RetailerStore @relation(fields: [retailerId], references: [id], onDelete: Restrict)
+  shiftId String?
+  shift DriverShift? @relation(fields: [shiftId], references: [id], onDelete: SetNull)
+  status OrderStatus @default(PENDING_PROCUREMENT)
+  idempotencyKey String? @unique
+  subtotalAmount Decimal @db.Decimal(14,2)
+  totalDiscountSaved Decimal @db.Decimal(14,2)
+  totalCashbackEarned Decimal @db.Decimal(18,4)
+  redeemedCashback Decimal @db.Decimal(18,4)
+  finalPayableCod Decimal @db.Decimal(14,2)
+  notes String?
+  deliveredAt DateTime?
+  items OrderItem[]
+  cashbackEntries CashbackLedger[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([retailerId])
+  @@index([shiftId])
+  @@index([status, createdAt])
+}
+model OrderItem {
+  id String @id @default(cuid())
+  orderId String
+  productId String
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  quantity Int
+  unitWholesalePrice Decimal @db.Decimal(14,2)
+  appliedDiscountPct Decimal @db.Decimal(5,2)
+  unitNetPrice Decimal @db.Decimal(14,2)
+  cashbackPct Decimal @db.Decimal(5,2)
+  earnedCashbackAmount Decimal @db.Decimal(18,4)
+  @@index([orderId])
+  @@index([productId])
+}
+model CashbackLedger {
+  id String @id @default(cuid())
+  retailerId String
+  retailer RetailerStore @relation(fields: [retailerId], references: [id], onDelete: Restrict)
+  orderId String?
+  order Order? @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  type CashbackType
+  amount Decimal @db.Decimal(18,4)
+  createdAt DateTime @default(now())
+  @@index([retailerId, createdAt])
+  @@index([type])
+  @@unique([orderId, type])
+}
+model CashTransaction {
+  id String @id @default(cuid())
+  shiftId String
+  shift DriverShift @relation(fields: [shiftId], references: [id], onDelete: Restrict)
+  type CashTransactionType
+  amount Decimal @db.Decimal(14,2)
+  receiptImageUrl String?
+  notes String?
+  createdAt DateTime @default(now())
+  @@index([shiftId, createdAt])
+  @@index([type])
+}
+model CashAlert {
+  id String @id @default(cuid())
+  shiftId String
+  shift DriverShift @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  amount Decimal @db.Decimal(14,2)
+  threshold Decimal @default(15000) @db.Decimal(14,2)
+  isResolved Boolean @default(false)
+  createdAt DateTime @default(now())
+  resolvedAt DateTime?
+  @@index([shiftId])
+  @@index([isResolved, createdAt])
+}
+
