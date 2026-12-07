@@ -8,11 +8,13 @@ vi.mock("@/lib/authorize", () => ({
 import { Prisma } from "@/generated/prisma/client";
 import { GET } from "@/app/api/products/route";
 
+const productsRequest = () => new Request(new URL("/api/products", "https://<scrubbed-url-domain>"));
+
 describe("GET /api/products", () => {
   beforeEach(() => mocks.findMany.mockReset());
   it("يعيد الأسعار كنصوص والسعر الصافي المحسوب", async () => {
     mocks.findMany.mockResolvedValue([{ id: "p1", name: "منتج", wholesalePrice: new Prisma.Decimal("100"), discountPercentage: new Prisma.Decimal("3.5"), cashbackPercentage: new Prisma.Decimal("2") }]);
-    const response = await GET(new Request("http://<scrubbed-url-domain>/api/products"));
+    const response = await GET(productsRequest());
     const body = await response.json();
     expect(response.status).toBe(200);
     expect(mocks.findMany).toHaveBeenCalledWith({ where: { isActive: true }, orderBy: { name: "asc" } });
