@@ -12,7 +12,8 @@ describe("deliveryReportRange", () => {
   it("يمنع نهاية تسبق البداية ويستخدم التاريخ البديل للقيم غير الصالحة", () => {
     expect(deliveryReportRange("2026-12-05", "2026-12-01", "2026-12-08").endDate).toBe("2026-12-05");
     expect(deliveryReportRange("bad", null, "2026-12-08").startDate).toBe("2026-12-08");
-    expect(validReportDate("2026-02-30")).toBe(true);
+    expect(validReportDate("2026-02-28")).toBe(true);
+    expect(validReportDate("2026-02-30")).toBe(false);
     expect(validReportDate("not-a-date")).toBe(false);
   });
 });
