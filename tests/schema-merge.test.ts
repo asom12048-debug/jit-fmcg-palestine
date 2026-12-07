@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+// The production merge utility is intentionally an executable ESM .mjs file.
+// @ts-expect-error TypeScript does not associate sibling declarations with relative .mjs imports under bundler resolution.
 import { mergeOperationsSchemas, OPERATIONS_MARKER } from "../scripts/merge-warehouse-schema.mjs";
 
 const main = `generator client {\n  provider = "prisma-client"\n}\n\nmodel Supplier {\n  id String @id\n}\nmodel Product {\n  id String @id\n}\nmodel Order {\n  id String @id\n}\nmodel OrderItem {\n  id String @id\n}\nmodel User {\n  id String @id\n}`;
