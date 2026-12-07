@@ -1,1 +1,6 @@
-import { requireRole } from "@/lib/authorize";import { Shell } from "@/components/shell";export default async function L({children}:{children:React.ReactNode}){await requireRole(["DRIVER"]);return <Shell title="تطبيق السائق" links={[{href:"/driver",label:"الشفت والتسليمات"}]}>{children}</Shell>}
+import "../../driver.css";
+import { Shell } from "@/components/shell";
+
+export default function DriverLayout({ children }: { children: React.ReactNode }) {
+  return <Shell title="لوحة السائق" links={[{ href: "/driver", label: "الوردية والتسليم" }]}>{children}</Shell>;
+}
