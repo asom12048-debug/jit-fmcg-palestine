@@ -7,12 +7,19 @@ const fulfillment = `enum FulfillmentStatus {\n  PENDING\n  RESERVED\n}`;
 const delivery = `enum DeliveryStatus {\n  PLANNED\n  CLOSED\n}`;
 
 describe("mergeOperationsSchemas", () => {
-  it("يدمج المجالات ويضيف العلاقات إلى النموذج الصحيح", () => {
+  it("يدمج المجالات ويضيف العلاقات إلى كل نموذج صحيح", () => {
     const result = mergeOperationsSchemas({ main, warehouse, fulfillment, delivery });
     expect(result).toContain(OPERATIONS_MARKER);
     expect(result).toContain("model Warehouse {\n  fulfillments OrderFulfillment[]\n  deliveryRuns DeliveryRun[]");
     expect(result).toContain("model Product {\n  units ProductUnit[]");
-    expect(result).toContain("enum WarehouseStatus {\n  ACTIVE\n  INACTIVE\n}");
+    expect(result).toContain("model OrderItem {\n  fulfillmentAllocations FulfillmentAllocation[]\n  deliveryItems DeliveryItem[]");
+    expect(result).toContain("model InventoryLot {\n  fulfillmentAllocations FulfillmentAllocation[]");
+  });
+
+  it("يضيف الحقل المتشابه إلى أكثر من نموذج ولا يفحص المخطط عالميًا", () => {
+    const result = mergeOperationsSchemas({ main, warehouse, fulfillment, delivery });
+    expect(result.match(/fulfillmentAllocations FulfillmentAllocation\[\]/g)).toHaveLength(4);
+    expect(result.match(/deliveryItems DeliveryItem\[\]/g)).toHaveLength(2);
   });
 
   it("يكون ثابتًا عند تشغيل الدمج أكثر من مرة ولا يكرر العلاقات", () => {
@@ -34,20 +41,17 @@ describe("mergeOperationsSchemas", () => {
 
   it("لا يعتبر اسم علاقة موجودًا في تعليق علاقة صحيحة", () => {
     const withNoise = main.replace("model Product {", "// units ProductUnit[]\nmodel Product {");
-    const result = mergeOperationsSchemas({ main: withNoise, warehouse, fulfillment, delivery });
-    expect(result).toContain("model Product {\n  units ProductUnit[]");
+    expect(mergeOperationsSchemas({ main: withNoise, warehouse, fulfillment, delivery })).toContain("model Product {\n  units ProductUnit[]");
   });
 
   it("يستبدل القسم المولد التالف بدل مضاعفته", () => {
-    const malformedGenerated = `${main}\n\n${OPERATIONS_MARKER}\nenum Broken { VALUE`;
-    const result = mergeOperationsSchemas({ main: malformedGenerated, warehouse, fulfillment, delivery });
+    const result = mergeOperationsSchemas({ main: `${main}\n\n${OPERATIONS_MARKER}\nenum Broken { VALUE`, warehouse, fulfillment, delivery });
     expect(result.split(OPERATIONS_MARKER)).toHaveLength(2);
     expect(result).not.toContain("enum Broken");
   });
 
   it("يتعامل مع CRLF من دون اعتبار العلاقات مفقودة", () => {
-    const windowsMain = main.replace(/\n/g, "\r\n");
-    const result = mergeOperationsSchemas({ main: windowsMain, warehouse, fulfillment, delivery });
+    const result = mergeOperationsSchemas({ main: main.replace(/\n/g, "\r\n"), warehouse, fulfillment, delivery });
     expect(result).toContain("purchaseOrders PurchaseOrder[]");
     expect(result).toContain("deliveryStop DeliveryStop?");
   });

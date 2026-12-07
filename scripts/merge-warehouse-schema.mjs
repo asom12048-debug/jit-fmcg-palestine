@@ -19,16 +19,20 @@ function modelPattern(model) {
   return new RegExp(`(^|\\n)model\\s+${model}\\s*\\{`);
 }
 
-function hasField(schema, field) {
-  return schema.split("\n").some((line) => line.trim() === field.trim());
+function modelBlockPattern(model) {
+  return new RegExp(`(^|\\n)(model\\s+${model}\\s*\\{[\\s\\S]*?\\n\\})`);
 }
 
 function insertFields(schema, model, fields) {
-  const pattern = modelPattern(model);
-  if (!pattern.test(schema)) throw new Error(`Missing model ${model}`);
-  const missing = fields.filter((field) => !hasField(schema, field));
+  const blockPattern = modelBlockPattern(model);
+  const match = schema.match(blockPattern);
+  if (!match) throw new Error(`Missing model ${model}`);
+  const block = match[2];
+  const lines = new Set(block.split(/\r?\n/).map((line) => line.trim()));
+  const missing = fields.filter((field) => !lines.has(field.trim()));
   if (!missing.length) return schema;
-  return schema.replace(pattern, (match) => `${match}\n${missing.join("\n")}`);
+  const updatedBlock = block.replace(/model\s+\S+\s*\{/, (opening) => `${opening}\n${missing.join("\n")}`);
+  return schema.replace(block, updatedBlock);
 }
 
 function stripGeneratedSection(schema) {
@@ -54,10 +58,7 @@ export function mergeOperationsSchemas({ main, warehouse, fulfillment, delivery 
 
 export async function mergeOperationsSchemaFiles({ mainPath, warehousePath, fulfillmentPath, deliveryPath }) {
   const [main, warehouse, fulfillment, delivery] = await Promise.all([
-    readFile(mainPath, "utf8"),
-    readFile(warehousePath, "utf8"),
-    readFile(fulfillmentPath, "utf8"),
-    readFile(deliveryPath, "utf8"),
+    readFile(mainPath, "utf8"), readFile(warehousePath, "utf8"), readFile(fulfillmentPath, "utf8"), readFile(deliveryPath, "utf8"),
   ]);
   const output = mergeOperationsSchemas({ main, warehouse, fulfillment, delivery });
   if (output !== main) await writeFile(mainPath, output);
