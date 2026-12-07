@@ -17,6 +17,8 @@
     "test:run": "npm run db:generate && vitest run",
     "test:coverage": "npm run db:generate && vitest run --coverage",
     "verify": "npm run db:generate && npm run typecheck && npm run test:run && npm run build",
+    "verify:baseline": "node scripts/verify-baseline.mjs",
+    "security:tracked-files": "node scripts/check-tracked-secrets.mjs",
     "test:watch": "npm run db:generate && vitest",
     "test:db": "sh scripts/test-with-postgres.sh",
     "verify:build": "sh scripts/verify-build.sh",
