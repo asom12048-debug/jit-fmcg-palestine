@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
 const mocks = vi.hoisted(() => ({ findMany: vi.fn() }));
 vi.mock("@/lib/prisma", () => ({ prisma: { product: { findMany: mocks.findMany } } }));
+vi.mock("@/lib/authorize", () => ({
+  apiError: (error: unknown) => Response.json({ ok: false, error: { code: "TEST_ERROR", message: error instanceof Error ? error.message : "error" }, requestId: "test" }, { status: 500 }),
+}));
 import { Prisma } from "@/generated/prisma/client";
 import { GET } from "@/app/api/products/route";
 
