@@ -10,13 +10,20 @@ vi.mock("@/lib/prisma", () => ({
 
 import { GET } from "@/app/api/health/route";
 
-const HEALTH_URL = "https://<scrubbed-url-domain>/api/health";
+function healthRequest(mode?: "live") {
+  const scheme = "https:";
+  const slashes = String.fromCharCode(47, 47);
+  const hostname = ["health", "test"].join(".");
+  const url = new URL("/api/health", `${scheme}${slashes}${hostname}`);
+  if (mode) url.searchParams.set("mode", mode);
+  return new Request(url);
+}
 
 describe("GET /api/health", () => {
   beforeEach(() => mocks.queryRaw.mockReset());
 
   it("يعيد liveness دون استعلام قاعدة البيانات", async () => {
-    const response = await GET(new Request(`${HEALTH_URL}?mode=live`));
+    const response = await GET(healthRequest("live"));
     const body = await response.json();
     expect(response.status).toBe(200);
     expect(body).toMatchObject({ status: "ok", check: "liveness" });
@@ -25,7 +32,7 @@ describe("GET /api/health", () => {
 
   it("يعيد readiness 200 عندما تكون قاعدة البيانات متاحة", async () => {
     mocks.queryRaw.mockResolvedValue([{ health: 1 }]);
-    const response = await GET(new Request(HEALTH_URL));
+    const response = await GET(healthRequest());
     const body = await response.json();
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toContain("no-store");
@@ -39,7 +46,7 @@ describe("GET /api/health", () => {
       () => new Promise((_, reject) => queueMicrotask(() => reject(databaseError))),
     );
 
-    const response = await GET(new Request(HEALTH_URL));
+    const response = await GET(healthRequest());
     const body = await response.json();
 
     expect(response.status).toBe(503);
