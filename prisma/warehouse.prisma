@@ -1,12 +1,66 @@
 // Warehouse domain reference. These models are merged into schema.prisma by scripts/merge-warehouse-schema.mjs before Prisma generation.
 
-enum WarehouseStatus { ACTIVE INACTIVE }
-enum LocationType { RECEIVING STORAGE PICKING STAGING QUARANTINE DAMAGED }
-enum StockBucket { AVAILABLE RESERVED PICKED LOADED QUARANTINE DAMAGED }
-enum StockMovementType { PURCHASE_RECEIPT RESERVATION RESERVATION_RELEASE PICK LOAD DELIVERY DELIVERY_RETURN CUSTOMER_RETURN DAMAGE EXPIRY TRANSFER_OUT TRANSFER_IN ADJUSTMENT_IN ADJUSTMENT_OUT }
-enum PurchaseOrderStatus { DRAFT APPROVED PARTIALLY_RECEIVED RECEIVED CANCELLED }
-enum GoodsReceiptStatus { DRAFT POSTED REVERSED }
-enum CountStatus { DRAFT IN_PROGRESS REVIEW POSTED CANCELLED }
+enum WarehouseStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum LocationType {
+  RECEIVING
+  STORAGE
+  PICKING
+  STAGING
+  QUARANTINE
+  DAMAGED
+}
+
+enum StockBucket {
+  AVAILABLE
+  RESERVED
+  PICKED
+  LOADED
+  QUARANTINE
+  DAMAGED
+}
+
+enum StockMovementType {
+  PURCHASE_RECEIPT
+  RESERVATION
+  RESERVATION_RELEASE
+  PICK
+  LOAD
+  DELIVERY
+  DELIVERY_RETURN
+  CUSTOMER_RETURN
+  DAMAGE
+  EXPIRY
+  TRANSFER_OUT
+  TRANSFER_IN
+  ADJUSTMENT_IN
+  ADJUSTMENT_OUT
+}
+
+enum PurchaseOrderStatus {
+  DRAFT
+  APPROVED
+  PARTIALLY_RECEIVED
+  RECEIVED
+  CANCELLED
+}
+
+enum GoodsReceiptStatus {
+  DRAFT
+  POSTED
+  REVERSED
+}
+
+enum CountStatus {
+  DRAFT
+  IN_PROGRESS
+  REVIEW
+  POSTED
+  CANCELLED
+}
 
 model Warehouse {
   id String @id @default(cuid())
@@ -218,21 +272,19 @@ model CycleCount {
 
 model CycleCountLine {
   id String @id @default(cuid())
-  cycleCountId String
-  cycleCount CycleCount @relation(fields: [cycleCountId], references: [id], onDelete: Cascade)
-  locationId String
-  location WarehouseLocation @relation(fields: [locationId], references: [id], onDelete: Restrict)
-  productId String
-  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
-  lotId String?
-  lot InventoryLot? @relation(fields: [lotId], references: [id], onDelete: Restrict)
-  systemQuantity Int
-  countedQuantity Int?
-  variance Int?
-  reasonCode String?
-  notes String?
-  countedById String?
-  countedAt DateTime?
-  @@unique([cycleCountId, locationId, productId, lotId])
-  @@index([cycleCountId, variance])
+  number String @unique
+  warehouseId String
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  status CountStatus @default(DRAFT)
+  blindCount Boolean @default(true)
+  lines CycleCountLine[]
+  assignedToId String?
+  createdById String
+  reviewedById String?
+  postedById String?
+  startedAt DateTime?
+  postedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([warehouseId, status, createdAt])
 }

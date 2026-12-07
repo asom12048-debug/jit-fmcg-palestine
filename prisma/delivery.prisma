@@ -1,5 +1,18 @@
-enum DeliveryStatus { PLANNED LOADED OUT_FOR_DELIVERY DELIVERED PARTIALLY_DELIVERED FAILED CLOSED }
-enum PaymentMethod { CASH BANK_TRANSFER CREDIT }
+enum DeliveryStatus {
+  PLANNED
+  LOADED
+  OUT_FOR_DELIVERY
+  DELIVERED
+  PARTIALLY_DELIVERED
+  FAILED
+  CLOSED
+}
+
+enum PaymentMethod {
+  CASH
+  BANK_TRANSFER
+  CREDIT
+}
 
 model DeliveryRun {
   id String @id @default(cuid())
