@@ -33,7 +33,7 @@ export default async function ProcurementPage() {
                 <div className="procurement-row procurement-head" role="row"><span>الصنف</span><span>الوحدة</span><span>الطلبات</span><span>الكمية</span></div>
                 {supplier.products.map((product) => <div className="procurement-row" role="row" key={product.productId}><div><strong>{product.name}</strong><small>{product.sku}</small></div><span data-label="الوحدة">{product.unitSize}</span><span data-label="الطلبات">{product.orderCount}</span><strong data-label="الكمية">{product.quantity}</strong></div>)}
               </div>
-              <footer><span>راجع الكميات مع المورد قبل اعتماد الشراء والاستلام.</span><button type="button" className="btn btn-secondary" onClick={undefined}>جاهز للطباعة</button></footer>
+              <footer><span>راجع الكميات مع المورد قبل اعتماد الشراء والاستلام.</span><span className="badge badge-info">مهيأ للطباعة</span></footer>
             </section>
           ))}
         </div>
