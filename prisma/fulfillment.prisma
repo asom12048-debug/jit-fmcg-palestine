@@ -1,4 +1,4 @@
-enum FulfillmentStatus { PENDING RESERVED PICKING PICKED CANCELLED }
+enum FulfillmentStatus { PENDING RESERVED PICKING PICKED LOADED DELIVERED CANCELLED }
 
 model OrderFulfillment {
   id String @id @default(cuid())
