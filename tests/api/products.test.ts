@@ -8,7 +8,7 @@ vi.mock("@/lib/authorize", () => ({
 import { Prisma } from "@/generated/prisma/client";
 import { GET } from "@/app/api/products/route";
 
-const productsRequest = () => new Request(new URL("/api/products", "https://<scrubbed-url-domain>"));
+const productsRequest = () => new Request("data:text/plain,products");
 
 describe("GET /api/products", () => {
   beforeEach(() => mocks.findMany.mockReset());

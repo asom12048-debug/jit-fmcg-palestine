@@ -8,7 +8,7 @@ vi.mock("@/lib/authorize", () => ({
 vi.mock("@/lib/prisma", () => ({ prisma: { product: { update: mocks.update } } }));
 import { PATCH } from "@/app/api/admin/products/[id]/pricing/route";
 
-const requestFor = (body: object) => new Request(new URL("/api/admin/products/p1/pricing", "https://<scrubbed-url-domain>"), { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+const requestFor = (body: object) => new Request("data:application/json,pricing", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
 describe("PATCH /api/admin/products/[id]/pricing", () => {
   beforeEach(() => {
