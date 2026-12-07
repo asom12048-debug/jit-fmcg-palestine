@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { ReceiptIcon } from "./ui/icons";
+import { apiData, apiErrorMessage } from "@/lib/api-response";
 
 type ReorderItem = { productId: string; quantity: number };
 type AvailableProduct = { id: string };
@@ -15,9 +16,10 @@ export function ReorderButton({ items }: { items: ReorderItem[] }) {
     setBusy(true);
     try {
       const response = await fetch("/api/products", { cache: "no-store" });
-      if (!response.ok) throw new Error("تعذر التحقق من المنتجات المتاحة حاليًا");
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(apiErrorMessage(body, "تعذر التحقق من المنتجات المتاحة حاليًا"));
 
-      const products = (await response.json()) as AvailableProduct[];
+      const products = apiData<AvailableProduct[]>(body);
       const availableIds = new Set(products.map((product) => product.id));
       const availableItems = items.filter((item) => availableIds.has(item.productId));
       const unavailableCount = items.length - availableItems.length;

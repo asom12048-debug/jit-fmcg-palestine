@@ -4,6 +4,12 @@ export type ApiErrorBody = {
   requestId: string;
 };
 
+export type ApiSuccessBody<T> = {
+  ok: true;
+  data: T;
+  requestId: string;
+};
+
 const messages: Record<string, string> = {
   UNAUTHORIZED: "يلزم تسجيل الدخول للوصول إلى هذه العملية.",
   FORBIDDEN: "لا تملك الصلاحية اللازمة لتنفيذ هذه العملية.",
@@ -33,4 +39,21 @@ export function apiErrorCode(body: unknown) {
   if (!body || typeof body !== "object") return undefined;
   const value = body as { error?: string | { code?: string } };
   return typeof value.error === "string" ? value.error : value.error?.code;
+}
+
+export function apiErrorMessage(body: unknown, fallback: string) {
+  if (!body || typeof body !== "object") return fallback;
+  const error = (body as { error?: unknown }).error;
+  if (typeof error === "string") return error;
+  if (error && typeof error === "object" && "message" in error && typeof (error as { message?: unknown }).message === "string") return (error as { message: string }).message;
+  return fallback;
+}
+
+export function apiData<T>(body: unknown): T {
+  if (body && typeof body === "object" && "ok" in body) {
+    const envelope = body as ApiSuccessBody<T> | ApiErrorBody;
+    if (envelope.ok) return envelope.data;
+    throw new Error(envelope.error.message);
+  }
+  return body as T;
 }
