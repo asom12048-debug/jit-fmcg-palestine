@@ -14,11 +14,19 @@ function noStoreHeaders() {
   };
 }
 
-function timeoutAfter(milliseconds: number) {
-  return new Promise<never>((_, reject) => {
-    const timer = setTimeout(() => reject(new Error("HEALTH_QUERY_TIMEOUT")), milliseconds);
+function readinessTimeout(milliseconds: number) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const promise = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("HEALTH_QUERY_TIMEOUT")), milliseconds);
     timer.unref?.();
   });
+
+  return {
+    promise,
+    clear: () => {
+      if (timer) clearTimeout(timer);
+    },
+  };
 }
 
 export async function GET(request: Request) {
@@ -39,10 +47,12 @@ export async function GET(request: Request) {
     );
   }
 
+  const timeout = readinessTimeout(HEALTH_QUERY_TIMEOUT_MS);
+
   try {
     await Promise.race([
       prisma.$queryRaw`SELECT 1 AS health`,
-      timeoutAfter(HEALTH_QUERY_TIMEOUT_MS),
+      timeout.promise,
     ]);
 
     return Response.json(
@@ -71,5 +81,7 @@ export async function GET(request: Request) {
       },
       { status: 503, headers: noStoreHeaders() },
     );
+  } finally {
+    timeout.clear();
   }
 }
