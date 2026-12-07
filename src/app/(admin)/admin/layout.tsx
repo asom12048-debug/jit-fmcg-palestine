@@ -1,3 +1,4 @@
+import "@/app/warehouse.css";
 import { requireRole } from "@/lib/authorize";
 import { Shell } from "@/components/shell";
 
