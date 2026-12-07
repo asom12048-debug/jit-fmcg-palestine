@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { apiErrorCode } from "@/lib/api-response";
+import { apiErrorCode, apiErrorMessage } from "@/lib/api-response";
 
 export function WarehouseCreateForm() {
   const router = useRouter();
@@ -17,7 +17,7 @@ export function WarehouseCreateForm() {
       const result = await response.json().catch(() => ({}));
       if (!response.ok) {
         const code = apiErrorCode(result);
-        setMessage(code === "DUPLICATE_WAREHOUSE" ? "رمز المستودع مستخدم مسبقًا." : code === "FORBIDDEN" ? "إنشاء المستودعات متاح للمدير فقط." : code === "VALIDATION_ERROR" ? "تحقق من الحقول المطلوبة وأطوالها." : "تعذر حفظ المستودع.");
+        setMessage(code === "DUPLICATE_WAREHOUSE" ? "رمز المستودع مستخدم مسبقًا." : code === "FORBIDDEN" ? "إنشاء المستودعات متاح للمدير فقط." : code === "VALIDATION_ERROR" ? "تحقق من الحقول المطلوبة وأطوالها." : apiErrorMessage(result, "تعذر حفظ المستودع."));
         return;
       }
       setMessage("تم إنشاء المستودع ومناطق التشغيل الأساسية بنجاح.");
