@@ -1,1 +1,13 @@
-import { requireRole } from "@/lib/authorize";import { Shell } from "@/components/shell";export default async function L({children}:{children:React.ReactNode}){await requireRole(["ADMIN","ACCOUNTANT"]);return <Shell title="مركز التحكم" links={[{href:"/admin",label:"لوحة المؤشرات"},{href:"/admin/products",label:"التسعير"},{href:"/admin/procurement",label:"مشتريات الصباح"},{href:"/admin/shifts",label:"الشفتات"}]}>{children}</Shell>}
+import { requireRole } from "@/lib/authorize";
+import { Shell } from "@/components/shell";
+
+export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+  await requireRole(["ADMIN", "ACCOUNTANT"]);
+  return <Shell title="مركز التحكم" links={[
+    { href: "/admin", label: "لوحة المؤشرات" },
+    { href: "/admin/warehouse", label: "المستودعات" },
+    { href: "/admin/products", label: "التسعير" },
+    { href: "/admin/procurement", label: "المشتريات" },
+    { href: "/admin/shifts", label: "الشفتات" },
+  ]}>{children}</Shell>;
+}
