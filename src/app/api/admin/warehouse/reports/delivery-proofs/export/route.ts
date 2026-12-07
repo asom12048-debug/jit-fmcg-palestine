@@ -16,7 +16,7 @@ export async function GET(request: Request) {
     if (warehouseId) target.searchParams.set("warehouseId", warehouseId);
     if (paymentMethod) target.searchParams.set("paymentMethod", paymentMethod);
     const id = requestId(request);
-    return Response.redirect(target, 307, { headers: { "x-request-id": id, "cache-control": "no-store" } });
+    return new Response(null, { status: 307, headers: { location: target.toString(), "x-request-id": id, "cache-control": "no-store" } });
   } catch (error) {
     return apiError(error, request);
   }
