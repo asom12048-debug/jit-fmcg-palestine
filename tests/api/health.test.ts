@@ -25,7 +25,9 @@ describe("GET /api/health", () => {
     expect(body).toMatchObject({ ok: true, data: { status: "ok", check: "readiness", database: "ok" } });
   });
   it("يعيد readiness 503 عندما تفشل قاعدة البيانات", async () => {
-    mocks.queryRaw.mockRejectedValue(new Error("database unavailable"));
+    mocks.queryRaw.mockImplementationOnce(() => {
+      throw new Error("database unavailable");
+    });
     const response = await GET(readinessRequest());
     const body = await response.json();
     expect(response.status).toBe(503);
