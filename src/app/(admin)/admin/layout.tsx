@@ -7,6 +7,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   return <Shell title="مركز التحكم" links={[
     { href: "/admin", label: "لوحة المؤشرات" },
     { href: "/admin/warehouse", label: "المستودعات" },
+    { href: "/admin/warehouse/fulfillment", label: "حجز وتجهيز الطلبات" },
     { href: "/admin/products", label: "التسعير" },
     { href: "/admin/procurement", label: "المشتريات" },
     { href: "/admin/shifts", label: "الشفتات" },
