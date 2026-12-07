@@ -46,6 +46,22 @@ test("ينقل التركيز إلى سلة الطلب ويعيده إلى زر 
   await expect(opener).toBeFocused();
 });
 
+test("يعيد التركيز إلى زر الفتح بعد الإغلاق بزر الحوار", async ({ page }) => {
+  await openCatalog(page);
+  const opener = page.getByRole("button", { name: /مراجعة السلة \(1\)/ }).first();
+  await opener.focus();
+  await opener.click();
+
+  const dialog = page.getByRole("dialog", { name: "سلة الطلب" });
+  const closeButton = page.getByRole("button", { name: "إغلاق السلة" });
+  await expect(dialog).toBeVisible();
+  await expect(closeButton).toBeFocused();
+
+  await closeButton.click();
+  await expect(dialog).toBeHidden();
+  await expect(opener).toBeFocused();
+});
+
 test("يحصر Tab وShift+Tab داخل سلة الطلب", async ({ page }) => {
   await openCatalog(page);
   await page.getByRole("button", { name: /مراجعة السلة \(1\)/ }).first().click();
