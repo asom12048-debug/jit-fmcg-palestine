@@ -10,11 +10,13 @@ vi.mock("@/lib/prisma", () => ({
 
 import { GET } from "@/app/api/health/route";
 
+const HEALTH_URL = "https://<scrubbed-url-domain>/api/health";
+
 describe("GET /api/health", () => {
   beforeEach(() => mocks.queryRaw.mockReset());
 
   it("يعيد liveness دون استعلام قاعدة البيانات", async () => {
-    const response = await GET(new Request("http://<scrubbed-url-domain>/api/health?mode=live"));
+    const response = await GET(new Request(`${HEALTH_URL}?mode=live`));
     const body = await response.json();
     expect(response.status).toBe(200);
     expect(body).toMatchObject({ status: "ok", check: "liveness" });
@@ -23,7 +25,7 @@ describe("GET /api/health", () => {
 
   it("يعيد readiness 200 عندما تكون قاعدة البيانات متاحة", async () => {
     mocks.queryRaw.mockResolvedValue([{ health: 1 }]);
-    const response = await GET(new Request("http://<scrubbed-url-domain>/api/health"));
+    const response = await GET(new Request(HEALTH_URL));
     const body = await response.json();
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toContain("no-store");
@@ -37,7 +39,7 @@ describe("GET /api/health", () => {
       () => new Promise((_, reject) => queueMicrotask(() => reject(databaseError))),
     );
 
-    const response = await GET(new Request("http://<scrubbed-url-domain>/api/health"));
+    const response = await GET(new Request(HEALTH_URL));
     const body = await response.json();
 
     expect(response.status).toBe(503);
