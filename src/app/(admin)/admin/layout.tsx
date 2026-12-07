@@ -3,6 +3,7 @@ import "@/app/warehouse-report.css";
 import "@/app/admin.css";
 import "@/app/procurement.css";
 import "@/app/fulfillment.css";
+import "@/app/delivery.css";
 import { requireRole } from "@/lib/authorize";
 import { Shell } from "@/components/shell";
 

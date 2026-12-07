@@ -1,7 +1,77 @@
 "use client";
-import {useState} from "react";import{useRouter}from"next/navigation";import{SignaturePad}from"./signature-pad";
-type Item={id:string;name:string;sku:string;quantity:number};type Card={orderId:string;fulfillmentId:string;store:string;city:string;warehouseId:string;warehouse:string;status:string;items:Item[]};type Driver={id:string;name:string};type Delivery={recipientName:string;paymentMethod:string;amountCollected:number;signatureData:string;proofImageData:string};
-const empty:Delivery={recipientName:"",paymentMethod:"CASH",amountCollected:0,signatureData:"",proofImageData:""};
-async function compress(file:File){if(!file.type.startsWith("image/"))throw new Error("INVALID_IMAGE");if(file.size>8*1024*1024)throw new Error("IMAGE_TOO_LARGE");const bitmap=await createImageBitmap(file),max=1280,scale=Math.min(1,max/Math.max(bitmap.width,bitmap.height)),canvas=document.createElement("canvas");canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);canvas.getContext("2d")?.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();return canvas.toDataURL("image/jpeg",.72)}
-export function LoadingDeliveryBoard({cards,drivers}:{cards:Card[];drivers:Driver[]}){const router=useRouter();const[busy,setBusy]=useState<string>();const[message,setMessage]=useState<Record<string,string>>({});const[driver,setDriver]=useState<Record<string,string>>({});const[delivery,setDelivery]=useState<Record<string,Delivery>>({});function patch(id:string,p:Partial<Delivery>){setDelivery(v=>({...v,[id]:{...(v[id]??empty),...p}}))}async function call(orderId:string,action:"load"|"deliver",payload:object){setBusy(orderId);setMessage(v=>({...v,[orderId]:""}));const r=await fetch(`/api/admin/warehouse/orders/${orderId}/${action}`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...payload,idempotencyKey:crypto.randomUUID()})});const j=await r.json();setBusy(undefined);if(!r.ok)return setMessage(v=>({...v,[orderId]:j.error==="PROOF_REQUIRED"?"التوقيع وصورة التسليم مطلوبان.":j.error==="INVALID_STATE"?"حالة الطلب لا تسمح بهذه العملية.":"تعذر تنفيذ العملية. تحقق من البيانات والعهدة."}));setMessage(v=>({...v,[orderId]:action==="load"?"تم تأكيد التحميل وإصدار عهدة السائق.":"تم حفظ التوقيع والصورة وتوثيق التسليم."}));router.refresh()}
-return <div className="fulfillment-board">{cards.map(c=>{const d=delivery[c.orderId]??empty;return <article className="fulfillment-card" key={c.orderId}><header><div><span className="badge badge-info">طلب {c.orderId.slice(-8)}</span><h3>{c.store}</h3><small>{c.city} · {c.warehouse}</small></div><span className={c.status==="PICKED"?"badge badge-warning":"badge badge-success"}>{c.status==="PICKED"?"جاهز للتحميل":"محمّل"}</span></header><div className="fulfillment-items">{c.items.map(i=><div key={i.id}><span><strong>{i.name}</strong><small>{i.sku}</small></span><b>{i.quantity.toLocaleString("ar")}</b></div>)}</div>{c.status==="PICKED"?<div className="delivery-fields"><div><label>السائق</label><select value={driver[c.orderId]||""} onChange={e=>setDriver(v=>({...v,[c.orderId]:e.target.value}))}><option value="">اختر السائق</option>{drivers.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></div><button className="btn btn-primary" disabled={busy===c.orderId||!driver[c.orderId]} onClick={()=>call(c.orderId,"load",{driverId:driver[c.orderId],warehouseId:c.warehouseId})}>تأكيد التحميل والعهدة</button></div>:<div className="delivery-proof"><div className="delivery-fields"><div><label>اسم المستلم</label><input value={d.recipientName} onChange={e=>patch(c.orderId,{recipientName:e.target.value})}/></div><div><label>طريقة الدفع</label><select value={d.paymentMethod} onChange={e=>patch(c.orderId,{paymentMethod:e.target.value})}><option value="CASH">نقدًا</option><option value="BANK_TRANSFER">تحويل بنكي</option><option value="CREDIT">آجل معتمد</option></select></div><div><label>المبلغ المحصل</label><input type="number" min="0" step="0.01" value={d.amountCollected} onChange={e=>patch(c.orderId,{amountCollected:Number(e.target.value)})}/></div></div><SignaturePad value={d.signatureData} onChange={signatureData=>patch(c.orderId,{signatureData})}/><div className="proof-photo"><label htmlFor={`proof-${c.orderId}`}>صورة إثبات التسليم</label><input id={`proof-${c.orderId}`} type="file" accept="image/*" capture="environment" onChange={async e=>{const file=e.target.files?.[0];if(!file)return;try{patch(c.orderId,{proofImageData:await compress(file)});setMessage(v=>({...v,[c.orderId]:"تم تجهيز الصورة للحفظ."}))}catch{setMessage(v=>({...v,[c.orderId]:"الصورة غير صالحة أو أكبر من 8 ميجابايت."}))}}/>{d.proofImageData&&<img src={d.proofImageData} alt="معاينة صورة إثبات التسليم"/>}</div><button className="btn btn-primary" disabled={busy===c.orderId||!d.recipientName||!d.signatureData||!d.proofImageData} onClick={()=>call(c.orderId,"deliver",{warehouseId:c.warehouseId,...d,items:c.items.map(i=>({orderItemId:i.id,deliveredQuantity:i.quantity,returnedQuantity:0,damagedQuantity:0}))})}>تأكيد التسليم مع الإثبات</button></div>}<footer><span className="form-message" aria-live="polite">{message[c.orderId]}</span></footer></article>})}{cards.length===0&&<div className="empty-state"><h3>لا توجد طلبات جاهزة</h3><p>تظهر الطلبات بعد اكتمال التجهيز.</p></div>}</div>}
+
+import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { SignaturePad } from "./signature-pad";
+
+type Item = { id: string; name: string; sku: string; quantity: number };
+type Card = { orderId: string; fulfillmentId: string; store: string; city: string; warehouseId: string; warehouse: string; status: string; items: Item[] };
+type Driver = { id: string; name: string };
+type Delivery = { recipientName: string; paymentMethod: string; amountCollected: number; signatureData: string; proofImageData: string };
+type Message = { tone: "success" | "error"; text: string };
+type Filter = "ALL" | "PICKED" | "LOADED";
+
+const empty: Delivery = { recipientName: "", paymentMethod: "CASH", amountCollected: 0, signatureData: "", proofImageData: "" };
+
+async function compress(file: File) {
+  if (!file.type.startsWith("image/")) throw new Error("INVALID_IMAGE");
+  if (file.size > 8 * 1024 * 1024) throw new Error("IMAGE_TOO_LARGE");
+  const bitmap = await createImageBitmap(file);
+  const max = 1280;
+  const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const context = canvas.getContext("2d");
+  if (!context) { bitmap.close(); throw new Error("IMAGE_PROCESSING_FAILED"); }
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return canvas.toDataURL("image/jpeg", 0.72);
+}
+
+export function LoadingDeliveryBoard({ cards, drivers }: { cards: Card[]; drivers: Driver[] }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState<string>();
+  const [message, setMessage] = useState<Record<string, Message>>({});
+  const [driver, setDriver] = useState<Record<string, string>>({});
+  const [delivery, setDelivery] = useState<Record<string, Delivery>>({});
+  const [filter, setFilter] = useState<Filter>("ALL");
+  const [query, setQuery] = useState("");
+
+  const counts = useMemo(() => ({ ALL: cards.length, PICKED: cards.filter((card) => card.status === "PICKED").length, LOADED: cards.filter((card) => card.status === "LOADED").length }), [cards]);
+  const visibleCards = useMemo(() => cards.filter((card) => {
+    const term = query.trim().toLocaleLowerCase("ar");
+    return (filter === "ALL" || card.status === filter) && (!term || card.store.toLocaleLowerCase("ar").includes(term) || card.city.toLocaleLowerCase("ar").includes(term) || card.orderId.toLowerCase().includes(term));
+  }), [cards, filter, query]);
+
+  function patch(id: string, values: Partial<Delivery>) {
+    setDelivery((current) => ({ ...current, [id]: { ...(current[id] ?? empty), ...values } }));
+  }
+
+  async function call(orderId: string, action: "load" | "deliver", payload: object) {
+    if (busy) return;
+    setBusy(orderId);
+    setMessage((current) => ({ ...current, [orderId]: { tone: "success", text: "" } }));
+    try {
+      const response = await fetch(`/api/admin/warehouse/orders/${orderId}/${action}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...payload, idempotencyKey: crypto.randomUUID() }) });
+      const result = await response.json().catch(() => ({})) as { error?: string };
+      if (!response.ok) {
+        const text = result.error === "PROOF_REQUIRED" ? "التوقيع وصورة التسليم مطلوبان." : result.error === "INVALID_STATE" ? "تغيرت حالة الطلب ولا تسمح بهذه العملية." : result.error === "DRIVER_SHIFT_REQUIRED" ? "يجب أن تكون لدى السائق وردية مفتوحة قبل استلام العهدة." : result.error === "INVALID_PAYMENT" ? "راجع طريقة الدفع والمبلغ المحصل." : "تعذر تنفيذ العملية. لم يتم تسجيل أي تغيير.";
+        setMessage((current) => ({ ...current, [orderId]: { tone: "error", text } }));
+        return;
+      }
+      setMessage((current) => ({ ...current, [orderId]: { tone: "success", text: action === "load" ? "تم تأكيد التحميل وإصدار عهدة السائق." : "تم حفظ التوقيع والصورة وتوثيق التسليم." } }));
+      router.refresh();
+    } catch {
+      setMessage((current) => ({ ...current, [orderId]: { tone: "error", text: "تعذر الاتصال بالخدمة. لم يتم تأكيد العملية ويمكن إعادة المحاولة بأمان." } }));
+    } finally {
+      setBusy(undefined);
+    }
+  }
+
+  return <div className="delivery-workspace">
+    <section className="delivery-summary"><button type="button" className={filter === "ALL" ? "active" : ""} onClick={() => setFilter("ALL")}><span>الكل</span><strong>{counts.ALL}</strong></button><button type="button" className={filter === "PICKED" ? "active" : ""} onClick={() => setFilter("PICKED")}><span>جاهز للتحميل</span><strong>{counts.PICKED}</strong></button><button type="button" className={filter === "LOADED" ? "active" : ""} onClick={() => setFilter("LOADED")}><span>بانتظار الإثبات</span><strong>{counts.LOADED}</strong></button></section>
+    <div className="delivery-toolbar"><label className="sr-only" htmlFor="delivery-search">بحث في طلبات التحميل</label><input id="delivery-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="ابحث بالمتجر أو المنطقة أو رقم الطلب"/><span>يعرض {visibleCards.length} من {cards.length}</span></div>
+    <div className="fulfillment-board">{visibleCards.map((card) => { const data = delivery[card.orderId] ?? empty; const loaded = card.status === "LOADED"; const currentMessage = message[card.orderId]; return <article className="fulfillment-card" key={card.orderId}><header><div><span className="badge badge-info">طلب {card.orderId.slice(-8)}</span><h3>{card.store}</h3><small>{card.city} · {card.warehouse}</small></div><span className={loaded ? "badge badge-success" : "badge badge-warning"}>{loaded ? "محمّل وبانتظار الإثبات" : "جاهز للتحميل"}</span></header><div className="fulfillment-items">{card.items.map((item) => <div key={item.id}><span><strong>{item.name}</strong><small>{item.sku}</small></span><b>{item.quantity.toLocaleString("ar-PS")}</b></div>)}</div>{!loaded ? <div className="delivery-fields"><div><label htmlFor={`driver-${card.orderId}`}>السائق المستلم</label><select id={`driver-${card.orderId}`} disabled={busy === card.orderId} value={driver[card.orderId] || ""} onChange={(event) => setDriver((current) => ({ ...current, [card.orderId]: event.target.value }))}><option value="">اختر السائق</option>{drivers.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div><button type="button" className="btn btn-primary" disabled={busy === card.orderId || !driver[card.orderId]} onClick={() => call(card.orderId, "load", { driverId: driver[card.orderId], warehouseId: card.warehouseId })}>{busy === card.orderId ? "جارٍ إصدار العهدة..." : "تأكيد التحميل والعهدة"}</button></div> : <div className="delivery-proof"><div className="delivery-fields"><div><label htmlFor={`recipient-${card.orderId}`}>اسم المستلم</label><input id={`recipient-${card.orderId}`} value={data.recipientName} onChange={(event) => patch(card.orderId, { recipientName: event.target.value })}/></div><div><label htmlFor={`payment-${card.orderId}`}>طريقة الدفع</label><select id={`payment-${card.orderId}`} value={data.paymentMethod} onChange={(event) => patch(card.orderId, { paymentMethod: event.target.value })}><option value="CASH">نقدًا</option><option value="BANK_TRANSFER">تحويل بنكي</option><option value="CREDIT">آجل معتمد</option></select></div><div><label htmlFor={`amount-${card.orderId}`}>المبلغ المحصل</label><input id={`amount-${card.orderId}`} type="number" min="0" step="0.01" value={data.amountCollected} onChange={(event) => patch(card.orderId, { amountCollected: Number(event.target.value) })}/></div></div><SignaturePad value={data.signatureData} onChange={(signatureData) => patch(card.orderId, { signatureData })}/><div className="proof-photo"><label htmlFor={`proof-${card.orderId}`}>صورة إثبات التسليم</label><input id={`proof-${card.orderId}`} type="file" accept="image/*" capture="environment" disabled={busy === card.orderId} onChange={async (event) => { const file = event.target.files?.[0]; if (!file) return; try { patch(card.orderId, { proofImageData: await compress(file) }); setMessage((current) => ({ ...current, [card.orderId]: { tone: "success", text: "تم تجهيز الصورة للحفظ." } })); } catch { setMessage((current) => ({ ...current, [card.orderId]: { tone: "error", text: "الصورة غير صالحة أو أكبر من 8 ميجابايت." } })); } }}/>{data.proofImageData && <img src={data.proofImageData} alt="معاينة صورة إثبات التسليم"/>}</div><button type="button" className="btn btn-primary" disabled={busy === card.orderId || !data.recipientName.trim() || !data.signatureData || !data.proofImageData || !Number.isFinite(data.amountCollected) || data.amountCollected < 0} onClick={() => call(card.orderId, "deliver", { warehouseId: card.warehouseId, ...data, recipientName: data.recipientName.trim(), items: card.items.map((item) => ({ orderItemId: item.id, deliveredQuantity: item.quantity, returnedQuantity: 0, damagedQuantity: 0 })) })}>{busy === card.orderId ? "جارٍ توثيق التسليم..." : "تأكيد التسليم مع الإثبات"}</button></div>}<footer>{currentMessage?.text && <span className={`form-message ${currentMessage.tone}`} role={currentMessage.tone === "error" ? "alert" : "status"} aria-live="polite">{currentMessage.text}</span>}</footer></article>; })}{visibleCards.length === 0 && <div className="empty-state"><h3>{cards.length ? "لا توجد نتائج مطابقة" : "لا توجد طلبات جاهزة"}</h3><p>{cards.length ? "غيّر الفلتر أو عبارة البحث." : "تظهر الطلبات بعد اكتمال التجهيز."}</p>{(query || filter !== "ALL") && <button type="button" className="btn btn-secondary" onClick={() => { setQuery(""); setFilter("ALL"); }}>مسح البحث والفلاتر</button>}</div>}</div>
+  </div>;
+}
