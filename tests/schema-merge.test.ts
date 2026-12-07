@@ -1,0 +1,29 @@
+import { describe, expect, it } from "vitest";
+import { mergeOperationsSchemas, OPERATIONS_MARKER } from "../scripts/merge-warehouse-schema.mjs";
+
+const main = `generator client {\n  provider = "prisma-client"\n}\n\nmodel Supplier {\n  id String @id\n}\nmodel Product {\n  id String @id\n}\nmodel Order {\n  id String @id\n}\nmodel OrderItem {\n  id String @id\n}\nmodel User {\n  id String @id\n}`;
+const warehouse = `// reference\nenum WarehouseStatus {\n  ACTIVE\n  INACTIVE\n}\nmodel Warehouse {\n  id String @id\n}\nmodel WarehouseLocation {\n  id String @id\n}\nmodel InventoryLot {\n  id String @id\n}`;
+const fulfillment = `enum FulfillmentStatus {\n  PENDING\n  RESERVED\n}`;
+const delivery = `enum DeliveryStatus {\n  PLANNED\n  CLOSED\n}`;
+
+describe("mergeOperationsSchemas", () => {
+  it("يدمج المجالات ويضيف العلاقات إلى النموذج الصحيح", () => {
+    const result = mergeOperationsSchemas({ main, warehouse, fulfillment, delivery });
+    expect(result).toContain(OPERATIONS_MARKER);
+    expect(result).toContain("model Warehouse {\n  fulfillments OrderFulfillment[]\n  deliveryRuns DeliveryRun[]");
+    expect(result).toContain("model Product {\n  units ProductUnit[]");
+    expect(result).toContain("enum WarehouseStatus {\n  ACTIVE\n  INACTIVE\n}");
+  });
+
+  it("يكون ثابتًا عند تشغيل الدمج أكثر من مرة ولا يكرر العلاقات", () => {
+    const first = mergeOperationsSchemas({ main, warehouse, fulfillment, delivery });
+    const second = mergeOperationsSchemas({ main: first, warehouse, fulfillment, delivery });
+    expect(second).toBe(first);
+    expect(second.match(/fulfillments OrderFulfillment\[\]/g)).toHaveLength(1);
+    expect(second.match(/deliveryRuns DeliveryRun\[\]/g)).toHaveLength(2);
+  });
+
+  it("يفشل بوضوح عند غياب نموذج مطلوب", () => {
+    expect(() => mergeOperationsSchemas({ main: main.replace(/model User[\s\S]*$/, ""), warehouse, fulfillment, delivery })).toThrow("Missing model User");
+  });
+});
