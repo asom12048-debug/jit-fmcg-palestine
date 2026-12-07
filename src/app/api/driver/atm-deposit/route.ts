@@ -1,1 +1,24 @@
-import { prisma } from "@/lib/prisma";import { apiError, HttpError, requireRole } from "@/lib/authorize";import { D } from "@/lib/money";import { z } from "zod";const schema=z.object({shiftId:z.string(),amount:z.coerce.number().positive(),receiptImageUrl:z.string().url()});export async function POST(req:Request){try{const s=await requireRole(["DRIVER"]);const x=schema.parse(await req.json());const out=await prisma.$transaction(async tx=>{const sh=await tx.driverShift.findUnique({where:{id:x.shiftId}});if(!sh||sh.driverId!==s.user.id||sh.status!=="OPEN")throw new HttpError(409,"SHIFT_NOT_OPEN");if(D(x.amount).gt(sh.currentCashInHand))throw new HttpError(400,"DEPOSIT_EXCEEDS_CASH");await tx.cashTransaction.create({data:{shiftId:sh.id,type:"ATM_DEPOSIT",amount:x.amount,receiptImageUrl:x.receiptImageUrl}});return tx.driverShift.update({where:{id:sh.id},data:{totalAtmDeposits:{increment:x.amount},currentCashInHand:{decrement:x.amount}}});});return Response.json(out);}catch(e){return apiError(e);}}
+import { apiSuccess } from "@/lib/api-response";
+import { apiError, HttpError, requireRole } from "@/lib/authorize";
+import { D } from "@/lib/money";
+import { prisma } from "@/lib/prisma";
+import { z } from "zod";
+
+const schema = z.object({ shiftId: z.string(), amount: z.coerce.number().positive(), receiptImageUrl: z.string().url() });
+
+export async function POST(request: Request) {
+  try {
+    const session = await requireRole(["DRIVER"]);
+    const input = schema.parse(await request.json());
+    const shift = await prisma.$transaction(async (transaction) => {
+      const current = await transaction.driverShift.findUnique({ where: { id: input.shiftId } });
+      if (!current || current.driverId !== session.user.id || current.status !== "OPEN") throw new HttpError(409, "SHIFT_NOT_OPEN");
+      if (D(input.amount).gt(current.currentCashInHand)) throw new HttpError(400, "DEPOSIT_EXCEEDS_CASH");
+      await transaction.cashTransaction.create({ data: { shiftId: current.id, type: "ATM_DEPOSIT", amount: input.amount, receiptImageUrl: input.receiptImageUrl } });
+      return transaction.driverShift.update({ where: { id: current.id }, data: { totalAtmDeposits: { increment: input.amount }, currentCashInHand: { decrement: input.amount } } });
+    });
+    return apiSuccess({ shiftId: shift.id, totalAtmDeposits: shift.totalAtmDeposits.toString(), currentCashInHand: shift.currentCashInHand.toString() }, { request });
+  } catch (error) {
+    return apiError(error, request);
+  }
+}
