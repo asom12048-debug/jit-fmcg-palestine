@@ -46,7 +46,7 @@ test("يعرض حالة التحميل ثم المنتجات", async ({ page }) 
   await expect(loading).toContainText("جارٍ تحميل الكتالوج والمنتجات...");
   releaseProducts();
   await expect(page.getByText("مياه معدنية", { exact: true })).toBeVisible();
-  await expect(loading).toBeDetached();
+  await expect(loading).toBeAttached({ attached: false });
 });
 
 test("يعرض الخطأ ثم يتعافى بعد إعادة المحاولة", async ({ page }) => {
