@@ -1,0 +1,60 @@
+name: production-readiness
+
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deployment-gates:
+    name: Production readiness gates
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: jit_preflight
+          POSTGRES_USER: jit_migrator
+          POSTGRES_PASSWORD: local-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U jit_migrator -d jit_preflight"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://jit_app:local-ci-only@localhost:5432/jit_preflight?sslmode=disable
+      MIGRATION_DATABASE_URL: postgresql://jit_migrator:local-ci-only@localhost:5432/jit_preflight?sslmode=disable
+      AUTH_SECRET: ci-production-readiness-secret-with-adequate-length
+      AUTH_TRUST_HOST: "true"
+      ALLOW_INSECURE_DATABASE: "true"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm ci --prefer-offline --no-audit --no-fund
+      - name: Test fail-closed environment validation
+        run: node --test tests/scripts/production-readiness.test.mjs
+      - name: Validate deployment environment contract
+        run: node scripts/validate-production-env.mjs
+      - name: Provision isolated runtime database role
+        run: node scripts/ci-provision-runtime-role.mjs bootstrap
+      - name: Read-only migration preflight before deploy
+        run: node scripts/migration-preflight.mjs
+      - name: Apply migrations with migration-only credentials
+        env:
+          DATABASE_URL: ${{ env.MIGRATION_DATABASE_URL }}
+        run: npm run db:deploy
+      - name: Grant runtime-only database privileges
+        run: node scripts/ci-provision-runtime-role.mjs grant
+      - name: Verify runtime database role can connect
+        run: node scripts/ci-provision-runtime-role.mjs verify
+      - name: Read-only migration preflight after deploy
+        run: node scripts/migration-preflight.mjs
