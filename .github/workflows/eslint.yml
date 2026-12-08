@@ -1,0 +1,39 @@
+name: Code lint
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  eslint:
+    name: ESLint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install isolated lint tooling
+        run: |
+          lint_dir=$(mktemp -d "$RUNNER_TEMP/eslint.XXXXXX")
+          cp scripts/eslint-ci.config.mjs "$lint_dir/eslint.config.mjs"
+          npm install --prefix "$lint_dir" --no-save --no-package-lock --no-audit --no-fund eslint@9.39.5 @eslint/eslintrc@3.3.5 eslint-config-next@15.5.29 typescript@5.9.3
+          printf 'LINT_DIR=%s\n' "$lint_dir" >> "$GITHUB_ENV"
+      - name: Verify ESLint rejects an unused import
+        shell: bash
+        run: |
+          status=0
+          result=$(printf 'import { readFile } from "node:fs";\nexport const value = 1;\n' | "$LINT_DIR/node_modules/.bin/eslint" --config "$LINT_DIR/eslint.config.mjs" --stdin --stdin-filename src/eslint-ci-probe.ts --max-warnings=0 2>&1) || status=$?
+          printf '%s\n' "$result"
+          test "$status" -eq 1
+          grep -Fq '@typescript-eslint/no-unused-vars' <<< "$result"
+      - name: Run ESLint
+        run: '"$LINT_DIR/node_modules/.bin/eslint" --config "$LINT_DIR/eslint.config.mjs" . --max-warnings=0'
