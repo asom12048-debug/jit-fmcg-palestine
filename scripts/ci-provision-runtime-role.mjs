@@ -7,18 +7,46 @@ if (!migrationUrl || !runtimeUrl) throw new Error("MIGRATION_DATABASE_URL and DA
 const migration = new URL(migrationUrl);
 const runtime = new URL(runtimeUrl);
 if (!["localhost", "127.0.0.1"].includes(migration.hostname) || !["localhost", "127.0.0.1"].includes(runtime.hostname)) throw new Error("CI role provisioning is restricted to local disposable PostgreSQL");
-if (runtime.username !== "jit_app") throw new Error("Unexpected CI runtime role");
+if (runtime.username !== "jit_app" || migration.username !== "jit_migrator" || runtime.pathname !== "/jit_preflight" || migration.pathname !== "/jit_preflight") throw new Error("Unexpected CI database or role");
 
 const mode = process.argv[2];
 if (!new Set(["bootstrap", "grant", "verify"]).has(mode)) throw new Error("Expected bootstrap, grant, or verify mode");
+
+async function expectPermissionDenied(client, label, statement) {
+  await client.query("BEGIN");
+  try {
+    try {
+      await client.query(statement);
+    } catch (error) {
+      if (error?.code === "42501") return;
+      throw error;
+    }
+    throw new Error(`Runtime role unexpectedly permitted: ${label}`);
+  } finally {
+    await client.query("ROLLBACK");
+  }
+}
 
 if (mode === "verify") {
   const client = new Client({ connectionString: runtimeUrl, application_name: "jit-runtime-role-verification" });
   await client.connect();
   try {
-    const result = await client.query("SELECT current_user AS user, current_database() AS database");
-    if (result.rows[0]?.user !== "jit_app") throw new Error("Runtime connection did not use jit_app");
-    console.log(`Runtime role verified for database ${result.rows[0].database}.`);
+    const { rows: [role] } = await client.query(`
+      SELECT current_user AS username, current_database() AS database,
+        rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls,
+        pg_has_role(current_user, 'jit_migrator', 'MEMBER') AS migrator_member,
+        has_schema_privilege(current_user, 'public', 'USAGE') AS public_usage
+      FROM pg_roles WHERE rolname = current_user
+    `);
+    if (role?.username !== "jit_app" || role.database !== "jit_preflight" || !role.public_usage) {
+      throw new Error("Runtime role identity, database or schema usage check failed");
+    }
+    if (role.rolsuper || role.rolcreatedb || role.rolcreaterole || role.rolreplication || role.rolbypassrls || role.migrator_member) {
+      throw new Error("Runtime role has administrative privileges or migration role membership");
+    }
+    await expectPermissionDenied(client, "create schema", "CREATE SCHEMA jit_ci_runtime_ddl_probe");
+    await expectPermissionDenied(client, "create public table", "CREATE TABLE public.jit_ci_runtime_ddl_probe (id integer)");
+    console.log("CI runtime role identity and schema usage verified; administrative privileges and DDL denied.");
   } finally { await client.end(); }
   process.exit(0);
 }
