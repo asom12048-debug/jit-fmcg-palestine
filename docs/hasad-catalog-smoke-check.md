@@ -1,4 +1,4 @@
-# Review checklist
+# Review checklist (test environment only)
 
 1. As admin, open الأصناف والعروض. Change the category or brand of a test product, save, and reload as a retailer in a separate session.
 2. Use a product with no historical orders to test name and pack text changes. For a product with order history, changing either must be rejected.
