@@ -18,7 +18,7 @@ export async function POST(request: Request) {
 
       const existing = await transaction.order.findUnique({ where: { idempotencyKey: input.idempotencyKey }, include: { items: true } });
       if (existing) {
-        if (existing.retailerId !== store.id) throw new HttpError(409, "IDEMPOTENCY_KEY_CONFLICT");
+        if (existing.retailerId !== store.id || existing.redeemCashbackRequested !== input.redeemCashback) throw new HttpError(409, "IDEMPOTENCY_KEY_CONFLICT");
         const requested = [...input.items].sort((a, b) => a.productId.localeCompare(b.productId));
         const recorded = existing.items.map((item) => ({ productId: item.productId, quantity: item.quantity })).sort((a, b) => a.productId.localeCompare(b.productId));
         if (JSON.stringify(requested) !== JSON.stringify(recorded)) throw new HttpError(409, "IDEMPOTENCY_KEY_CONFLICT");
@@ -53,7 +53,7 @@ export async function POST(request: Request) {
       const redeemed = input.redeemCashback ? Prisma.Decimal.min(D(store.cashbackBalance), subtotal) : D(0);
       const finalPayable = money(subtotal.sub(redeemed));
       if (D(today._sum.finalPayableCod ?? 0).add(finalPayable).gt(store.maxDailySpend)) throw new HttpError(422, "DAILY_SPEND_LIMIT_EXCEEDED");
-      const order = await transaction.order.create({ data: { idempotencyKey: input.idempotencyKey, retailerId: store.id, subtotalAmount: subtotal, totalDiscountSaved: saved, totalCashbackEarned: earned.toDecimalPlaces(4), redeemedCashback: redeemed.toDecimalPlaces(4), finalPayableCod: finalPayable, items: { createMany: { data: lines } } }, include: { items: true } });
+      const order = await transaction.order.create({ data: { idempotencyKey: input.idempotencyKey, redeemCashbackRequested: input.redeemCashback, retailerId: store.id, subtotalAmount: subtotal, totalDiscountSaved: saved, totalCashbackEarned: earned.toDecimalPlaces(4), redeemedCashback: redeemed.toDecimalPlaces(4), finalPayableCod: finalPayable, items: { createMany: { data: lines } } }, include: { items: true } });
       if (redeemed.gt(0)) {
         await transaction.retailerStore.update({ where: { id: store.id }, data: { cashbackBalance: { decrement: redeemed } } });
         await transaction.cashbackLedger.create({ data: { retailerId: store.id, orderId: order.id, type: "REDEEMED", amount: redeemed } });

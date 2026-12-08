@@ -15,12 +15,14 @@ export async function POST(request: Request, context: { params: Promise<{ orderI
     const { orderId } = await context.params;
     const input = schema.parse(await request.json());
     const result = await prisma.$transaction(async (transaction) => {
-      const fulfillment = await transaction.orderFulfillment.findUnique({ where: { orderId }, include: { allocations: true, order: true } });
+      const fulfillment = await transaction.orderFulfillment.findUnique({ where: { orderId }, include: { allocations: true, order: { include: { retailer: true } } } });
       if (fulfillment?.status === "DELIVERED") return { fulfillment, stopId: null, runId: null, deliveredAt: null, replayed: true as const };
       if (!fulfillment || fulfillment.warehouseId !== input.warehouseId || fulfillment.status !== "LOADED") throw new HttpError(409, "INVALID_STATE");
 
-      const expectedAmount = input.paymentMethod === "CREDIT" ? D(0) : D(fulfillment.order.finalPayableCod);
+      const isCredit = input.paymentMethod === "CREDIT";
+      const expectedAmount = isCredit ? D(0) : D(fulfillment.order.finalPayableCod);
       if (!D(input.amountCollected).eq(expectedAmount)) throw new HttpError(400, "INVALID_COLLECTED_AMOUNT");
+      if (isCredit && D(fulfillment.order.finalPayableCod).gt(fulfillment.order.retailer.creditLimit)) throw new HttpError(422, "CREDIT_LIMIT_EXCEEDED");
 
       const allocationIds = new Set(fulfillment.allocations.map((allocation) => allocation.orderItemId));
       const submittedIds = input.items.map((item) => item.orderItemId);
@@ -41,7 +43,7 @@ export async function POST(request: Request, context: { params: Promise<{ orderI
       const deliveredAt = new Date();
       await transaction.deliveryStop.update({ where: { id: stop.id }, data: { status: "DELIVERED", recipientName: input.recipientName, paymentMethod: input.paymentMethod, amountCollected: input.amountCollected, signatureData: input.signatureData, proofImageUrl: input.proofImageData, deliveredAt } });
       await transaction.deliveryRun.update({ where: { id: stop.runId }, data: { status: "CLOSED", closedAt: deliveredAt } });
-      await transaction.order.update({ where: { id: orderId }, data: { status: "DELIVERED_PAID", deliveredAt } });
+      await transaction.order.update({ where: { id: orderId }, data: { status: isCredit ? "DELIVERED_CREDIT" : "DELIVERED_PAID", deliveredAt } });
       const completed = await transaction.orderFulfillment.update({ where: { id: fulfillment.id }, data: { status: "DELIVERED" } });
       return { fulfillment: completed, stopId: stop.id, runId: stop.runId, deliveredAt, replayed: false as const };
     }, { isolationLevel: "Serializable" });

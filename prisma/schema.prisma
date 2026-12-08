@@ -17,6 +17,7 @@ enum OrderStatus {
   PENDING_PROCUREMENT
   LOADED_ON_VEHICLE
   DELIVERED_PAID
+  DELIVERED_CREDIT
   POSTPONED_CLOSED
 }
 enum CashbackType {
@@ -127,6 +128,7 @@ model Order {
   shift DriverShift? @relation(fields: [shiftId], references: [id], onDelete: SetNull)
   status OrderStatus @default(PENDING_PROCUREMENT)
   idempotencyKey String? @unique
+  redeemCashbackRequested Boolean @default(false)
   subtotalAmount Decimal @db.Decimal(14,2)
   totalDiscountSaved Decimal @db.Decimal(14,2)
   totalCashbackEarned Decimal @db.Decimal(18,4)
@@ -194,4 +196,3 @@ model CashAlert {
   @@index([shiftId])
   @@index([isResolved, createdAt])
 }
-
