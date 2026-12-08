@@ -3,6 +3,8 @@ set -Eeuo pipefail
 
 ROOT="$(git rev-parse --show-toplevel)"
 SCRIPT="${ROOT}/scripts/premerge-check.sh"
+SOURCE_ORIGIN="$(git remote get-url origin)"
+CURRENT_BRANCH="$(git branch --show-current)"
 TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/jit-premerge-failures.XXXXXX")"
 trap 'rm -rf "${TMP_DIR}"' EXIT INT TERM
 
@@ -32,8 +34,8 @@ expect_failure() {
 
 make_checkout() {
   local destination="$1"
-  git clone --quiet --no-local --branch "$(git branch --show-current)" "${ROOT}" "${destination}"
-  git -C "${destination}" remote set-url origin "${ROOT}"
+  git clone --quiet --no-local --branch "${CURRENT_BRANCH}" "${ROOT}" "${destination}"
+  git -C "${destination}" remote set-url origin "${SOURCE_ORIGIN}"
   git -C "${destination}" fetch --quiet origin main:refs/remotes/origin/main
 }
 
@@ -50,7 +52,7 @@ printf 'intentional dirty state\n' >>"${DIRTY_REPO}/README.md"
 expect_failure \
   dirty-tree \
   "Working tree must be clean before verification." \
-  env PREMERGE_SMOKE=1 EXPECTED_BRANCH="$(git branch --show-current)" bash -c 'cd "$1" && bash "$2"' _ "${DIRTY_REPO}" "${SCRIPT}"
+  env PREMERGE_SMOKE=1 EXPECTED_BRANCH="${CURRENT_BRANCH}" bash -c 'cd "$1" && bash "$2"' _ "${DIRTY_REPO}" "${SCRIPT}"
 
 NODE_REPO="${TMP_DIR}/wrong-node"
 make_checkout "${NODE_REPO}"
@@ -67,6 +69,6 @@ chmod +x "${TMP_DIR}/bin/node"
 expect_failure \
   wrong-node-major \
   "Node.js 22 is required; found v21.0.0." \
-  env PREMERGE_SMOKE=1 EXPECTED_BRANCH="$(git branch --show-current)" PATH="${TMP_DIR}/bin:${PATH}" bash -c 'cd "$1" && bash "$2"' _ "${NODE_REPO}" "${SCRIPT}"
+  env PREMERGE_SMOKE=1 EXPECTED_BRANCH="${CURRENT_BRANCH}" PATH="${TMP_DIR}/bin:${PATH}" bash -c 'cd "$1" && bash "$2"' _ "${NODE_REPO}" "${SCRIPT}"
 
 printf 'SUCCESS: %d pre-merge failure scenarios passed.\n' "${pass_count}"
