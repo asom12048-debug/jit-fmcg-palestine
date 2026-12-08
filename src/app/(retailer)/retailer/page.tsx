@@ -1,5 +1,5 @@
 import { ResilientRetailerStore } from "@/components/resilient-retailer-store";
-import { RetailerRewardPanel } from "@/components/retailer-reward-panel";
+import { RetailerDashboardMetrics } from "@/components/retailer-dashboard-metrics";
 import { HasadOfferCarousel } from "@/components/hasad-offer-carousel";
 import { requireRole } from "@/lib/authorize";
 import { storefrontProducts, storefrontSettings } from "@/lib/storefront";
@@ -8,5 +8,5 @@ export default async function Page() {
   const session = await requireRole(["RETAILER"]);
   const [settings, products] = await Promise.all([storefrontSettings(), storefrontProducts()]);
   const offers = products.filter(p => p.offerEnabled && Number(p.discountPercentage) > 0).sort((a,b) => Number(b.discountPercentage) - Number(a.discountPercentage)).slice(0,6);
-  return <><HasadOfferCarousel {...settings} offers={offers} /><RetailerRewardPanel ownerId={session.user.id} /><ResilientRetailerStore /></>;
+  return <><HasadOfferCarousel {...settings} offers={offers} /><RetailerDashboardMetrics ownerId={session.user.id} /><ResilientRetailerStore /></>;
 }
