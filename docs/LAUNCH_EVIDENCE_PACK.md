@@ -1,0 +1,120 @@
+# حزمة أدلة جاهزية الإطلاق
+
+هذه الوثيقة هي سجل التنفيذ الرسمي لبوابة الإطلاق. لا توضع فيها أسرار أو بيانات شخصية أو سلاسل اتصال. أرفق روابط الإعدادات، تشغيلات CI، السجلات المنقحة، لقطات الشاشة، وسجلات التمارين فقط.
+
+## تعريف الإصدار
+
+- Git commit:
+- Container image digest:
+- Staging URL:
+- Production URL:
+- Release owner:
+- Reviewers:
+- Target release window:
+
+## 1. حماية المستودع
+
+- [ ] `main` يقبل التغييرات عبر Pull Request فقط.
+- [ ] مطلوب اعتماد واحد على الأقل مع إسقاط الاعتمادات القديمة بعد التعديل.
+- [ ] مطلوب حل جميع المحادثات.
+- [ ] منع force push وحذف الفرع.
+- [ ] الفحوص المطلوبة: `verify`, `Gitleaks secret scan`, `CodeQL JavaScript/TypeScript`, `Pre-merge script smoke check`, `Production readiness gates`.
+- Evidence:
+
+## 2. الأسرار والهوية
+
+- [ ] `AUTH_SECRET` موجود في secret manager وقيمته ليست placeholder.
+- [ ] `DATABASE_URL` خاص بدور runtime محدود الصلاحيات.
+- [ ] `MIGRATION_DATABASE_URL` خاص بدور migrations ولا يصل إليه التطبيق وقت التشغيل.
+- [ ] MFA مفعّل للمحافظين على المستودع والهويات الإنتاجية الحساسة.
+- [ ] لا توجد أسرار في repository variables أو الملفات أو السجلات.
+- Evidence:
+
+## 3. PostgreSQL
+
+- [ ] فصل runtime role عن migration role.
+- [ ] TLS مفعل باستخدام شهادة موثوقة والتحقق من hostname.
+- [ ] تم تشغيل migration preflight قبل وبعد `scripts/deploy-production.sh`.
+- [ ] لا توجد migrations في قاعدة البيانات غير موجودة في الإصدار.
+- [ ] تم تسجيل تشبع الاتصالات، التخزين، CPU، وp95/p99 أثناء اختبار الحمل.
+- Evidence:
+
+## 4. Staging
+
+- [ ] نشر نفس image digest المرشح للإنتاج دون إعادة بناء.
+- [ ] `/api/health?mode=live` يعيد 200.
+- [ ] `/api/health` يعيد 200 مع اتصال قاعدة البيانات.
+- [ ] نجحت رحلات ADMIN وACCOUNTANT وDRIVER وRETAILER الحرجة.
+- [ ] تم اختبار تسجيل الدخول، حدود الصلاحيات، إنشاء الطلب، السلة، المخزون، والتقارير غير المدمرة.
+- [ ] تم التحقق من العربية وRTL على سطح المكتب والهاتف.
+- Evidence:
+
+## 5. الأمن
+
+- [ ] Distributed rate limiting مفعل للمصادقة والنهايات الحساسة.
+- [ ] مراجعة authorization وsession ورفع الملفات ومنطق الأعمال مكتملة.
+- [ ] فحص الأسرار وCodeQL ناجحان على commit الإصدار.
+- [ ] صفحات وبيانات demo غير متاحة في production.
+- [ ] سجلات الأمن مركزية مع تنبيهات لمحاولات الدخول المتكررة ورفض الصلاحيات والتعارضات المالية.
+- Evidence:
+
+## 6. النسخ الاحتياطي والاستعادة
+
+- [ ] النسخ الاحتياطية مشفرة ومجدولة.
+- [ ] سياسات retention موثقة.
+- [ ] تم تنفيذ restore drill إلى بيئة معزولة والتحقق من سلامة البيانات.
+- [ ] تم تسجيل RPO وRTO الفعليين من التمرين.
+- Evidence:
+
+## 7. المراقبة والاستجابة
+
+- [ ] Logs وmetrics وerror tracking وdashboards مفعلة.
+- [ ] تنبيهات readiness وmigration failure وارتفاع الأخطاء وتباطؤ قاعدة البيانات مفعلة.
+- [ ] on-call owner وقنوات التصعيد موثقة.
+- [ ] runbook للحوادث وروابط dashboards متاحة للفريق.
+- Evidence:
+
+## 8. التراجع
+
+- [ ] تم تنفيذ rollback rehearsal باستخدام image digest سابق.
+- [ ] لم يتم عكس migrations التاريخية تلقائيا.
+- [ ] forward-fix أو restore procedure موثق ومعتمد.
+- [ ] تم حفظ السجلات ومخرجات migrations أثناء التمرين.
+- Evidence:
+
+## 9. موافقة المنتج
+
+- [ ] الطلبات.
+- [ ] المخزون.
+- [ ] العمليات المالية والاسترداد النقدي.
+- [ ] التوصيل.
+- [ ] العربية وRTL.
+- [ ] الخصوصية والدعم.
+- Evidence:
+
+## قرار الإطلاق
+
+- [ ] GO
+- [ ] NO-GO
+
+القرار:
+
+المخاطر المقبولة:
+
+الموافقات:
+
+- Product owner:
+- Engineering:
+- Security:
+- Operations:
+
+## سجل ما بعد الإطلاق
+
+- Release timestamp:
+- Commit:
+- Image digest:
+- Migration result:
+- Readiness result:
+- Smoke test result:
+- Incidents:
+- Rollback required: yes/no
