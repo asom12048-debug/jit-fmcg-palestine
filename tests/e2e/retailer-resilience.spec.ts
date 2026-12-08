@@ -19,7 +19,7 @@ test("يبقي الكتالوج والسلة متاحين عند فشل insights
   await expect(page.getByText("مياه معدنية", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "إضافة للسلة" }).click();
   await expect(page.getByRole("button", { name: /مراجعة السلة \(1\)/ })).toBeVisible();
-  await expect(page.getByRole("alert")).toContainText("مؤشرات المتجر");
+  await expect(page.locator(".inline-alert.warning")).toContainText("مؤشرات المتجر");
 });
 
 test("لا يوجد تمرير أفقي في عرض 320px", async ({ page }) => {
