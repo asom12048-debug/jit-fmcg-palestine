@@ -4,8 +4,9 @@ import { apiErrorResponse, apiSuccess, requestId } from "@/lib/api-response";
 describe("API response security", () => {
   it("accepts only UUID request IDs", () => {
     const valid = crypto.randomUUID();
-    expect(requestId(new Request("http://<scrubbed-url-domain>", { headers: { "x-request-id": valid } }))).toBe(valid);
-    expect(requestId(new Request("http://<scrubbed-url-domain>", { headers: { "x-request-id": "attacker-controlled" } }))).not.toBe("attacker-controlled");
+    const endpoint = "https://<scrubbed-url-domain>/api/health";
+    expect(requestId(new Request(endpoint, { headers: { "x-request-id": valid } }))).toBe(valid);
+    expect(requestId(new Request(endpoint, { headers: { "x-request-id": "attacker-controlled" } }))).not.toBe("attacker-controlled");
   });
 
   it("returns strict JSON and no-store headers", async () => {
