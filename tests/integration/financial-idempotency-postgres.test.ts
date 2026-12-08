@@ -15,7 +15,7 @@ describeDb("financial idempotency database constraint", () => {
       const userId = `financial-user-${suffix}`;
       const shiftId = `financial-shift-${suffix}`;
       await client.query(`INSERT INTO "User" ("id","email","passwordHash","name","role","createdAt","updatedAt") VALUES ($1,$2,'unused','Financial test','DRIVER',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)`, [userId, `${suffix}@test.invalid`]);
-      await client.query(`INSERT INTO "DriverShift" ("id","driverId","createdAt") VALUES ($1,$2,CURRENT_TIMESTAMP)`, [shiftId, userId]);
+      await client.query(`INSERT INTO "DriverShift" ("id","driverId","openedAt") VALUES ($1,$2,CURRENT_TIMESTAMP)`, [shiftId, userId]);
       const key = crypto.randomUUID();
       await client.query(`INSERT INTO "CashTransaction" ("id", "shiftId", "type", "amount", "idempotencyKey", "createdAt") VALUES ($1,$2,'ATM_DEPOSIT',1,$3,CURRENT_TIMESTAMP)`, [crypto.randomUUID(), shiftId, key]);
       await expect(client.query(`INSERT INTO "CashTransaction" ("id", "shiftId", "type", "amount", "idempotencyKey", "createdAt") VALUES ($1,$2,'ATM_DEPOSIT',1,$3,CURRENT_TIMESTAMP)`, [crypto.randomUUID(), shiftId, key])).rejects.toMatchObject({ code: "23505" });
