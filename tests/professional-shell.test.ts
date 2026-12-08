@@ -12,19 +12,22 @@ describe("نظام الواجهة الاحترافي", () => {
     expect(layout).toContain('import "./professional.css"');
   });
 
-  it("يوفر أهداف لمس وحماية من التمرير الأفقي ومساحات الهاتف الآمنة", () => {
+  it("يوفر أهداف لمس وتمرير جداول محليًا ومساحات الهاتف الآمنة", () => {
     const css = source("src/app/professional.css");
     expect(css).toContain("--tap:44px");
-    expect(css).toContain("overflow-x:hidden");
+    expect(css).not.toContain("overflow-x:hidden");
+    expect(css).toContain(".table-scroll");
+    expect(css).toContain("overflow-x:auto");
     expect(css).toContain("env(safe-area-inset-bottom)");
     expect(css).toContain("@media(max-width:380px)");
     expect(css).toContain("@media(prefers-contrast:more)");
   });
 
-  it("يعلن حالة الاتصال ويحدد الصفحة النشطة", () => {
+  it("يصف الجلسة دون ادعاء اتصال ويحدد الصفحة النشطة", () => {
     const shell = source("src/components/shell.tsx");
-    expect(shell).toContain('role="status"');
-    expect(shell).toContain('aria-label="حالة النظام: متصل"');
+    expect(shell).toContain("جلسة نشطة");
+    expect(shell).toContain('aria-label="حالة الجلسة: نشطة"');
+    expect(shell).not.toContain("حالة النظام: متصل");
     expect(shell).toContain('aria-current={active ? "page" : undefined}');
     expect(shell).toContain('href="#main-content"');
   });

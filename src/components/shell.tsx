@@ -30,7 +30,7 @@ export function Shell({ title, links, children }: { title: string; links: { href
         </div>
         <div className="shell-container workspace-row">
           <div className="workspace-context"><p className="eyebrow">مساحة العمل</p><h1>{title}</h1></div>
-          <span className="system-state" role="status" aria-label="حالة النظام: متصل"><i className="system-state-dot" aria-hidden="true"/>متصل</span>
+          <span className="session-state" role="status" aria-label="حالة الجلسة: نشطة"><i className="session-state-dot" aria-hidden="true"/>جلسة نشطة</span>
         </div>
         <nav className="shell-container main-nav" aria-label="التنقل الرئيسي">
           {links.map((link, index) => {
