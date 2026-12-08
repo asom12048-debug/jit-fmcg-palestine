@@ -21,6 +21,7 @@
     "test:watch": "npm run db:generate && vitest",
     "test:db": "sh scripts/test-with-postgres.sh",
     "verify:build": "sh scripts/verify-build.sh",
+    "premerge:check": "bash scripts/premerge-check.sh",
     "docker:build": "sh scripts/docker-build.sh",
     "docker:offline:prepare": "sh scripts/prepare-offline-cache.sh",
     "db:check-client": "node scripts/prisma-client.mjs check",
