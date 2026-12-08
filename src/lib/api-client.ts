@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { apiEnvelopeSchema } from "@/contracts/api";
+import { apiErrorSchema, apiSuccessSchema } from "@/contracts/api";
 
 export class ApiClientError extends Error {
   constructor(
@@ -15,6 +15,11 @@ export type ApiClientOptions = Omit<RequestInit, "body"> & {
   body?: unknown;
   timeoutMs?: number;
 };
+
+const envelopeDiscriminatorSchema = z.object({
+  ok: z.boolean(),
+  requestId: z.string().uuid(),
+}).passthrough();
 
 export async function apiRequest<T>(url: string, schema: z.ZodType<T>, options: ApiClientOptions = {}): Promise<T> {
   const controller = new AbortController();
@@ -32,10 +37,16 @@ export async function apiRequest<T>(url: string, schema: z.ZodType<T>, options: 
       credentials: "same-origin",
     });
     const raw: unknown = await response.json().catch(() => undefined);
-    const parsed = apiEnvelopeSchema(schema).parse(raw);
-    if (!parsed.ok) throw new ApiClientError(parsed.error.code, parsed.error.message, parsed.requestId, response.status, parsed.error.details);
-    if (!response.ok) throw new ApiClientError("HTTP_ERROR", "تعذر إكمال الطلب.", parsed.requestId, response.status);
-    return parsed.data;
+    const discriminator = envelopeDiscriminatorSchema.parse(raw);
+
+    if (!discriminator.ok) {
+      const failure = apiErrorSchema.parse(raw);
+      throw new ApiClientError(failure.error.code, failure.error.message, failure.requestId, response.status, failure.error.details);
+    }
+
+    const success = apiSuccessSchema(schema).parse(raw);
+    if (!response.ok) throw new ApiClientError("HTTP_ERROR", "تعذر إكمال الطلب.", success.requestId, response.status);
+    return success.data;
   } finally {
     clearTimeout(timeout);
   }
