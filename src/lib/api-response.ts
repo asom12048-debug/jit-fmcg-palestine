@@ -19,20 +19,22 @@ const messages: Record<string, string> = {
   P2002: "توجد قيمة مكررة تخالف قيود النظام.",
 };
 
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 export function requestId(request?: Request) {
   const incoming = request?.headers.get("x-request-id")?.trim();
-  return incoming && incoming.length <= 100 ? incoming : crypto.randomUUID();
+  return incoming && uuidPattern.test(incoming) ? incoming : crypto.randomUUID();
 }
 
 export function apiErrorResponse(status: number, code: string, options: { details?: unknown; request?: Request; id?: string } = {}) {
-  const id = options.id ?? requestId(options.request);
+  const id = options.id && uuidPattern.test(options.id) ? options.id : requestId(options.request);
   const body: ApiErrorBody = { ok: false, error: { code, message: messages[code] ?? "تعذر إكمال العملية المطلوبة.", ...(options.details === undefined ? {} : { details: options.details }) }, requestId: id };
-  return Response.json(body, { status, headers: { "x-request-id": id, "cache-control": "no-store" } });
+  return Response.json(body, { status, headers: { "x-request-id": id, "cache-control": "no-store", "content-type": "application/json; charset=utf-8" } });
 }
 
 export function apiSuccess<T>(data: T, options: { status?: number; request?: Request; id?: string } = {}) {
-  const id = options.id ?? requestId(options.request);
-  return Response.json({ ok: true, data, requestId: id }, { status: options.status ?? 200, headers: { "x-request-id": id, "cache-control": "no-store" } });
+  const id = options.id && uuidPattern.test(options.id) ? options.id : requestId(options.request);
+  return Response.json({ ok: true, data, requestId: id }, { status: options.status ?? 200, headers: { "x-request-id": id, "cache-control": "no-store", "content-type": "application/json; charset=utf-8" } });
 }
 
 export function apiErrorCode(body: unknown) {

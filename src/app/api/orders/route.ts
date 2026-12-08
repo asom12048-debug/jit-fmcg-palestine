@@ -1,17 +1,16 @@
 import { Prisma } from "@/generated/prisma/client";
+import { createOrderRequestSchema } from "@/contracts/api";
 import { apiSuccess } from "@/lib/api-response";
 import { apiError, HttpError, requireRole } from "@/lib/authorize";
 import { D, money, netPrice, pct } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
-import { z } from "zod";
 
-const schema = z.object({ items: z.array(z.object({ productId: z.string().min(1), quantity: z.number().int().positive().max(999) })).min(1).max(100), redeemCashback: z.boolean().default(false), idempotencyKey: z.string().uuid() });
 function startOfToday() { const now = new Date(); return new Date(now.getFullYear(), now.getMonth(), now.getDate()); }
 function serializeOrder<T extends { subtotalAmount: { toString(): string }; totalDiscountSaved: { toString(): string }; totalCashbackEarned: { toString(): string }; redeemedCashback: { toString(): string }; finalPayableCod: { toString(): string } }>(order: T) { return { ...order, subtotalAmount: order.subtotalAmount.toString(), totalDiscountSaved: order.totalDiscountSaved.toString(), totalCashbackEarned: order.totalCashbackEarned.toString(), redeemedCashback: order.redeemedCashback.toString(), finalPayableCod: order.finalPayableCod.toString() }; }
 
 export async function POST(request: Request) {
   try {
-    const session = await requireRole(["RETAILER"]); const input = schema.parse(await request.json());
+    const session = await requireRole(["RETAILER"]); const input = createOrderRequestSchema.parse(await request.json());
     const existing = await prisma.order.findUnique({ where: { idempotencyKey: input.idempotencyKey }, include: { items: true } });
     if (existing) return apiSuccess({ order: serializeOrder(existing), replayed: true }, { request });
     const result = await prisma.$transaction(async (transaction) => {
