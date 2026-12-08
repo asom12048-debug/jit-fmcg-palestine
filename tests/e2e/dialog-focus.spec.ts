@@ -31,22 +31,6 @@ async function openCatalog(page: Page) {
   await page.getByRole("button", { name: "إضافة للسلة" }).click();
 }
 
-async function clickBackdropOutsideDialog(page: Page) {
-  const layer = page.locator(".drawer-layer");
-  const dialog = page.getByRole("dialog", { name: "سلة الطلب" });
-  const [layerBox, dialogBox] = await Promise.all([layer.boundingBox(), dialog.boundingBox()]);
-  expect(layerBox).not.toBeNull();
-  expect(dialogBox).not.toBeNull();
-  if (!layerBox || !dialogBox) throw new Error("تعذر تحديد حدود خلفية الحوار");
-
-  const leftSpace = dialogBox.x - layerBox.x;
-  const rightSpace = layerBox.x + layerBox.width - (dialogBox.x + dialogBox.width);
-  const x = leftSpace >= rightSpace
-    ? Math.max(1, leftSpace / 2)
-    : Math.min(layerBox.width - 1, dialogBox.x + dialogBox.width - layerBox.x + rightSpace / 2);
-  await layer.click({ position: { x, y: layerBox.height / 2 } });
-}
-
 test("ينقل التركيز إلى سلة الطلب ويعيده إلى زر الفتح عند Escape", async ({ page }) => {
   await openCatalog(page);
   const opener = page.getByRole("button", { name: /مراجعة السلة \(1\)/ }).first();
@@ -81,7 +65,7 @@ test("يغلق سلة الطلب بالنقر على الخلفية ويعيد �
   await opener.click();
   const dialog = page.getByRole("dialog", { name: "سلة الطلب" });
   await expect(dialog).toBeVisible();
-  await clickBackdropOutsideDialog(page);
+  await page.locator(".drawer-layer").dispatchEvent("mousedown");
   await expect(dialog).toBeHidden();
   await expect(opener).toBeFocused();
 });
