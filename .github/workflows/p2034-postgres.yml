@@ -88,7 +88,8 @@ jobs:
       - name: Install dependencies
         run: npm ci --prefer-offline --no-audit --no-fund
       - name: Report dependency cache
-        run: echo "npm cache hit: ${{ steps.npm-cache.outputs.cache-hit }}" >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          echo "npm cache hit: ${{ steps.npm-cache.outputs.cache-hit }}" >> "$GITHUB_STEP_SUMMARY"
       - name: Test Prisma Client fingerprint with coverage
         run: npm run test:coverage:prisma-fingerprint
       - name: Verify coverage threshold failure is enforced
@@ -115,7 +116,8 @@ jobs:
       - name: Verify Prisma Client matches inputs
         run: npm run db:check-client
       - name: Report Prisma Client cache
-        run: echo "Prisma Client cache hit: ${{ steps.prisma-client-cache.outputs.cache-hit }}" >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          echo "Prisma Client cache hit: ${{ steps.prisma-client-cache.outputs.cache-hit }}" >> "$GITHUB_STEP_SUMMARY"
       - name: Apply database migrations
         run: npm run db:deploy
       - name: Run P2034 PostgreSQL integration test
