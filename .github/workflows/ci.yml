@@ -51,9 +51,10 @@ jobs:
 
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
+          package-manager-cache: false
       - name: Install dependencies
         run: npm ci --prefer-offline --no-audit --no-fund
       - name: Test Prisma Client fingerprint with coverage
@@ -62,7 +63,7 @@ jobs:
         run: npm run test:coverage:threshold-failure
       - name: Upload Prisma fingerprint coverage
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: prisma-fingerprint-coverage-${{ github.job }}
           path: coverage/prisma-fingerprint
@@ -74,6 +75,8 @@ jobs:
         run: npm run db:check-client
       - name: Apply migrations
         run: npm run db:deploy
+      - name: Verify historical Cashback backfill
+        run: npx vitest run tests/integration/cashback-backfill-postgres.test.ts
       - name: TypeScript
         run: npm run typecheck
       - name: API and unit tests
@@ -87,10 +90,10 @@ jobs:
       - name: Playwright desktop and mobile Chromium
         run: npx playwright test
       - name: Upload Playwright report
-        if: always()
-        uses: actions/upload-artifact@v4
+        if: always() && hashFiles('playwright-report/**') != ''
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-report-${{ github.job }}
           path: playwright-report
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 14

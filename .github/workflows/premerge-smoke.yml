@@ -1,0 +1,35 @@
+name: premerge-script-smoke
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Pre-merge script smoke check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      EXPECTED_BRANCH: ${{ github.head_ref || github.ref_name }}
+      PREMERGE_SMOKE: "1"
+    steps:
+      - name: Checkout branch history
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          ref: ${{ github.head_ref || github.ref_name }}
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Validate Bash syntax
+        run: bash -n scripts/premerge-check.sh scripts/test-premerge-failures.sh
+      - name: Exercise pre-merge guards in smoke mode
+        run: npm run premerge:check
+      - name: Verify pre-merge failure diagnostics
+        run: bash scripts/test-premerge-failures.sh
