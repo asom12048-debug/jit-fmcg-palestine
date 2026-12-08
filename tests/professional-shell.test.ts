@@ -1,8 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { readFileSync, readdirSync } from "node:fs";
+import { extname, join, resolve } from "node:path";
 
 const source = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
+
+function filesUnder(path: string, extension: string): string[] {
+  const root = resolve(process.cwd(), path);
+  return readdirSync(root, { withFileTypes: true }).flatMap(entry => {
+    const absolute = join(root, entry.name);
+    if (entry.isDirectory()) return filesUnder(absolute, extension);
+    return extname(entry.name) === extension ? [absolute] : [];
+  });
+}
 
 describe("نظام الواجهة الاحترافي", () => {
   it("يفرض اتجاه العربية وبيانات وصفية واضحة", () => {
@@ -12,10 +21,20 @@ describe("نظام الواجهة الاحترافي", () => {
     expect(layout).toContain('import "./professional.css"');
   });
 
+  it("يمنع إخفاء overflow أفقيًا على html أو body في جميع ملفات CSS", () => {
+    const violations = filesUnder("src", ".css").flatMap(file => {
+      const css = readFileSync(file, "utf8");
+      const globalRules = css.match(/(?:^|})\s*(?:html|body|html\s*,\s*body|body\s*,\s*html)\s*\{[^}]*}/g) ?? [];
+      return globalRules
+        .filter(rule => /overflow-x\s*:\s*hidden/i.test(rule))
+        .map(rule => `${file}: ${rule.trim()}`);
+    });
+    expect(violations).toEqual([]);
+  });
+
   it("يوفر أهداف لمس وتمرير جداول محليًا ومساحات الهاتف الآمنة", () => {
     const css = source("src/app/professional.css");
     expect(css).toContain("--tap:44px");
-    expect(css).not.toContain("overflow-x:hidden");
     expect(css).toContain(".table-scroll");
     expect(css).toContain("overflow-x:auto");
     expect(css).toContain("env(safe-area-inset-bottom)");
