@@ -5,7 +5,7 @@ import { FlatCompat } from '@eslint/eslintrc';
 const compat = new FlatCompat({ baseDirectory: import.meta.dirname });
 const manifest = JSON.parse(readFileSync(resolve('package.json'), 'utf8'));
 
-export default [
+const config = [
   {
     ignores: [
       '**/node_modules/**', '.next/**', 'out/**', 'build/**', 'dist/**',
@@ -20,3 +20,5 @@ export default [
     rules: { '@typescript-eslint/no-unused-vars': 'error' },
   },
 ];
+
+export default config;
