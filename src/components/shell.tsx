@@ -14,7 +14,6 @@ function isCurrentPath(pathname: string, href: string) {
 
 export function Shell({ title, links, children }: { title: string; links: { href: string; label: string }[]; children: React.ReactNode }) {
   const pathname = usePathname();
-
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main-content">انتقل إلى المحتوى</a>
@@ -30,18 +29,16 @@ export function Shell({ title, links, children }: { title: string; links: { href
           </div>
         </div>
         <div className="shell-container workspace-row">
-          <div><p className="eyebrow">مساحة العمل</p><h1>{title}</h1></div>
-          <span className="status-dot"><i/> النظام يعمل</span>
+          <div className="workspace-context"><p className="eyebrow">مساحة العمل</p><h1>{title}</h1></div>
+          <span className="system-state" role="status" aria-label="حالة النظام: متصل"><i className="system-state-dot" aria-hidden="true"/>متصل</span>
         </div>
         <nav className="shell-container main-nav" aria-label="التنقل الرئيسي">
           {links.map((link, index) => {
             const Icon = icons[index % icons.length];
             const active = isCurrentPath(pathname, link.href);
-            return (
-              <Link key={link.href} href={link.href} className={active ? "active" : undefined} aria-current={active ? "page" : undefined}>
-                <Icon/><span>{link.label}</span>
-              </Link>
-            );
+            return <Link key={link.href} href={link.href} className={active ? "active" : undefined} aria-current={active ? "page" : undefined}>
+              <Icon aria-hidden="true"/><span>{link.label}</span>
+            </Link>;
           })}
         </nav>
       </header>
