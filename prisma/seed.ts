@@ -2,12 +2,29 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient, UserRole } from "../src/generated/prisma/client";
 import { hash } from "bcryptjs";
 
+if (process.env.NODE_ENV === "production") {
+  throw new Error("Demo seed is disabled in production");
+}
+if (process.env.ALLOW_DEMO_SEED !== "true") {
+  throw new Error("Set ALLOW_DEMO_SEED=true explicitly to load local demo data");
+}
+
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) throw new Error("DATABASE_URL is required");
+const databaseUrl = new URL(connectionString);
+if (!["localhost", "127.0.0.1", "::1"].includes(databaseUrl.hostname)) {
+  throw new Error("Demo seed is restricted to a local database");
+}
+
+const demoPassword = process.env.DEMO_SEED_PASSWORD;
+if (!demoPassword || demoPassword.length < 12) {
+  throw new Error("DEMO_SEED_PASSWORD with at least 12 characters is required");
+}
+
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
 
 async function main() {
-  const passwordHash = await hash("12345678", 12);
+  const passwordHash = await hash(demoPassword, 12);
   const users = [
     ["admin@jit.ps", "مدير النظام", UserRole.ADMIN],
     ["accountant@jit.ps", "المحاسب الرئيسي", UserRole.ACCOUNTANT],
@@ -32,6 +49,6 @@ async function main() {
   for (const [sku, name, category, unitSize, supplierId, wholesalePrice, discountPercentage, cashbackPercentage] of products) {
     await db.product.upsert({ where: { sku }, update: { name, category, unitSize, supplierId, wholesalePrice, discountPercentage, cashbackPercentage }, create: { sku, name, category, unitSize, supplierId, wholesalePrice, discountPercentage, cashbackPercentage } });
   }
-  console.log("Seed complete. Password: 12345678");
+  console.log("Local demo seed completed without printing credentials.");
 }
 main().finally(() => db.$disconnect());
