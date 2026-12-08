@@ -1,0 +1,88 @@
+name: Dependency verification
+
+on:
+  push:
+    branches:
+      - phase-1-dependency-audit
+    paths:
+      - package.json
+      - package-lock.json
+      - tsconfig.e2e.json
+      - playwright.config.ts
+      - tests/e2e/**
+      - .github/workflows/dependency-remediation.yml
+  pull_request:
+    paths:
+      - package.json
+      - package-lock.json
+      - tsconfig.e2e.json
+      - playwright.config.ts
+      - tests/e2e/**
+      - .github/workflows/dependency-remediation.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-verification-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-lockfile-and-dependencies:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: jit_fmcg_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d jit_fmcg_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: 'postgresql://postgres:postgres@localhost:5432/jit_fmcg_test?schema=public'
+    steps:
+      - name: Check out revision
+        uses: actions/checkout@v6
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Verify package-lock is synchronized
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          git diff --exit-code -- package-lock.json
+      - name: Clean install
+        run: npm ci --prefer-offline --no-audit --no-fund
+      - name: Confirm resolved dependency versions
+        run: npm ls next next-auth @auth/core prisma @prisma/config effect postcss sharp
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+      - name: Audit complete tree for critical findings
+        run: npm audit --audit-level=critical
+      - name: Install Playwright test package
+        run: npm install --no-save --no-package-lock --no-audit --no-fund @playwright/test@1.56.0
+      - name: Generate Prisma Client
+        run: npm run db:generate
+      - name: Typecheck application and unit tests
+        run: npm run typecheck
+      - name: Typecheck Playwright config and E2E tests
+        run: npx --no-install tsc --project tsconfig.e2e.json
+      - name: Run unit tests
+        run: npm run test:run
+      - name: Apply migrations to temporary database
+        run: npm run db:deploy
+      - name: Build production application
+        run: npm run build
+      - name: Install Chromium for E2E
+        run: npx --no-install playwright install --with-deps chromium
+      - name: Run E2E regression suite
+        run: npm run test:e2e

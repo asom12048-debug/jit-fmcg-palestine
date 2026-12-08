@@ -29,7 +29,7 @@ export function RetailerStore(){
   useEffect(()=>{if(!cartOpen)return;const closeOnEscape=(event:KeyboardEvent)=>{if(event.key==="Escape")setCartOpen(false)};document.addEventListener("keydown",closeOnEscape);return()=>document.removeEventListener("keydown",closeOnEscape)},[cartOpen]);
 
   const categories=useMemo(()=>["الكل",...Array.from(new Set(products.map(p=>p.category)))],[products]);
-  const visible=useMemo(()=>{let rows=products.filter(p=>(category==="الكل"||p.category===category)&&(`${p.name} ${p.category} ${p.unitSize}`.toLowerCase().includes(query.trim().toLowerCase())));return [...rows].sort((a,b)=>sort==="price-asc"?Number(a.netPrice)-Number(b.netPrice):sort==="price-desc"?Number(b.netPrice)-Number(a.netPrice):sort==="cashback"?Number(b.cashbackPercentage)-Number(a.cashbackPercentage):0)},[products,query,category,sort]);
+  const visible=useMemo(()=>{const rows=products.filter(p=>(category==="الكل"||p.category===category)&&(`${p.name} ${p.category} ${p.unitSize}`.toLowerCase().includes(query.trim().toLowerCase())));return [...rows].sort((a,b)=>sort==="price-asc"?Number(a.netPrice)-Number(b.netPrice):sort==="price-desc"?Number(b.netPrice)-Number(a.netPrice):sort==="cashback"?Number(b.cashbackPercentage)-Number(a.cashbackPercentage):0)},[products,query,category,sort]);
   const lines=useMemo(()=>buildCartLines(products,cart),[products,cart]);
   const count=useMemo(()=>cartUnitCount(cart),[cart]);
   const totals=useMemo(()=>calculateCartTotals(lines),[lines]);
