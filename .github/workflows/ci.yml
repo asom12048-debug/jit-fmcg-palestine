@@ -63,8 +63,8 @@ jobs:
         run: npm run test:coverage
       - name: Production build
         run: npm run build
-      - name: Install Playwright Chromium
-        run: npm run test:e2e:install
+      - name: Install Playwright Chromium and system dependencies
+        run: npx --yes playwright@1.51.1 install --with-deps chromium
       - name: Playwright desktop and mobile Chromium
         run: npm run test:e2e
       - name: Upload Playwright report
