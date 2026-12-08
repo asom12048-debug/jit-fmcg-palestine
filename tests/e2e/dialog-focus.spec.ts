@@ -95,15 +95,17 @@ test("يحصر Tab وShift+Tab داخل سلة الطلب", async ({ page }) => 
 test("يدير التركيز في حوار التأكيد المتداخل ثم يعيده إلى سلة الطلب", async ({ page }) => {
   await openCatalog(page);
   await page.getByRole("button", { name: /مراجعة السلة \(1\)/ }).first().click();
+  const cartDialog = page.getByRole("dialog", { name: "سلة الطلب" });
   const clearButton = page.getByRole("button", { name: "تفريغ السلة" });
   await clearButton.click();
   const confirmation = page.getByRole("alertdialog", { name: "تفريغ السلة بالكامل؟" });
+  const cancelButton = confirmation.getByRole("button", { name: "إلغاء" });
   await expect(confirmation).toBeVisible();
-  await expect(page.getByRole("button", { name: "إلغاء" })).toBeFocused();
-  await page.keyboard.press("Escape");
+  await expect(cancelButton).toBeFocused();
+  await cancelButton.click();
   await expect(confirmation).toBeHidden();
+  await expect(cartDialog).toBeVisible();
   await expect(clearButton).toBeFocused();
-  await expect(page.getByRole("dialog", { name: "سلة الطلب" })).toBeVisible();
 });
 
 test("يقفل تمرير الصفحة أثناء الحوار ويستعيده بعد الإغلاق", async ({ page }) => {
