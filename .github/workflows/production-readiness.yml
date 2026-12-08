@@ -44,9 +44,17 @@ jobs:
         run: node --test tests/scripts/production-readiness.test.mjs
       - name: Validate deployment environment contract
         run: node scripts/validate-production-env.mjs
+      - name: Provision isolated runtime database role
+        run: node scripts/ci-provision-runtime-role.mjs bootstrap
       - name: Read-only migration preflight before deploy
         run: node scripts/migration-preflight.mjs
-      - name: Apply migrations in disposable PostgreSQL
+      - name: Apply migrations with migration-only credentials
+        env:
+          DATABASE_URL: ${{ env.MIGRATION_DATABASE_URL }}
         run: npm run db:deploy
+      - name: Grant runtime-only database privileges
+        run: node scripts/ci-provision-runtime-role.mjs grant
+      - name: Verify runtime database role can connect
+        run: node scripts/ci-provision-runtime-role.mjs verify
       - name: Read-only migration preflight after deploy
         run: node scripts/migration-preflight.mjs
