@@ -39,10 +39,8 @@ jobs:
         run: npm ci --prefer-offline --no-audit --no-fund
       - name: Test Prisma Client fingerprint with coverage
         run: npm run test:coverage:prisma-fingerprint
-
       - name: Verify coverage threshold failure is enforced
         run: npm run test:coverage:threshold-failure
-
       - name: Upload Prisma fingerprint coverage
         if: always()
         uses: actions/upload-artifact@v4
@@ -63,10 +61,12 @@ jobs:
         run: npm run test:coverage
       - name: Production build
         run: npm run build
+      - name: Install Playwright test package
+        run: npm install --no-save --no-package-lock --no-audit --no-fund @playwright/test@1.51.1
       - name: Install Playwright Chromium and system dependencies
-        run: npx --yes playwright@1.51.1 install --with-deps chromium
+        run: npx playwright install --with-deps chromium
       - name: Playwright desktop and mobile Chromium
-        run: npm run test:e2e
+        run: npx playwright test
       - name: Upload Playwright report
         if: always()
         uses: actions/upload-artifact@v4
