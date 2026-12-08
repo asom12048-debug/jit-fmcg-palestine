@@ -32,6 +32,22 @@ jobs:
   verify-lockfile-and-dependencies:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: jit_fmcg_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d jit_fmcg_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: 'postgresql://postgres:postgres@localhost:5432/jit_fmcg_test?schema=public'
     steps:
       - name: Check out revision
         uses: actions/checkout@v6
@@ -62,6 +78,8 @@ jobs:
         run: npx --no-install tsc --project tsconfig.e2e.json
       - name: Run unit tests
         run: npm run test:run
+      - name: Apply migrations to temporary database
+        run: npm run db:deploy
       - name: Build production application
         run: npm run build
       - name: Install Chromium for E2E
