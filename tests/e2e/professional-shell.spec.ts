@@ -13,6 +13,19 @@ for (const width of widths) {
     const hasOverflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
     expect(hasOverflow).toBe(false);
 
+    const tableRegion = page.getByTestId("wide-table-region");
+    await expect(tableRegion).toBeVisible();
+    const dimensions = await tableRegion.evaluate(element => ({
+      clientWidth: element.clientWidth,
+      scrollWidth: element.scrollWidth,
+      overflowX: getComputedStyle(element).overflowX,
+    }));
+    expect(dimensions.scrollWidth).toBeGreaterThan(dimensions.clientWidth);
+    expect(dimensions.overflowX).toBe("auto");
+    await tableRegion.evaluate(element => { element.scrollLeft = -element.scrollWidth; });
+    const scrolled = await tableRegion.evaluate(element => Math.abs(element.scrollLeft));
+    expect(scrolled).toBeGreaterThan(0);
+
     const targets = page.locator(".main-nav a:visible, .logout-button:visible");
     const count = await targets.count();
     expect(count).toBeGreaterThan(0);
