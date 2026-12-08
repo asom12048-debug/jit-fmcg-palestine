@@ -1,43 +1,84 @@
 #!/usr/bin/env sh
 set -eu
 
-if ! command -v docker >/dev/null 2>&1; then
-  echo "Docker with Compose is required to run PostgreSQL browser tests." >&2
+for command in docker curl node npm; do
+  if ! command -v "$command" >/dev/null 2>&1; then
+    echo "$command is required to run PostgreSQL browser tests." >&2
+    exit 127
+  fi
+done
+
+docker compose version >/dev/null 2>&1 || {
+  echo "Docker Compose is required to run PostgreSQL browser tests." >&2
+  exit 127
+}
+
+if [ ! -x node_modules/.bin/playwright ]; then
+  echo "Playwright is not installed locally. Run npm ci and npm run test:e2e:install first." >&2
   exit 127
 fi
 
+project_name="jit-fmcg-e2e-$$"
+compose_file="docker-compose.e2e.yml"
+postgres_port="${JIT_E2E_POSTGRES_PORT:-55432}"
+database_url="postgresql://postgres:postgres@127.0.0.1:${postgres_port}/jit_fmcg_e2e?schema=public"
 app_pid=""
+
+validate_database_url() {
+  DATABASE_URL="$database_url" node --input-type=module -e '
+    const url = new URL(process.env.DATABASE_URL);
+    const localHosts = new Set(["127.0.0.1", "localhost", "::1"]);
+    const database = url.pathname.replace(/^\//, "");
+    if (url.protocol !== "postgresql:" || !localHosts.has(url.hostname) || database !== "jit_fmcg_e2e") {
+      console.error("Refusing to run: DATABASE_URL must target local jit_fmcg_e2e only.");
+      process.exit(1);
+    }
+  '
+}
+
+compose() {
+  JIT_E2E_POSTGRES_PORT="$postgres_port" docker compose -p "$project_name" -f "$compose_file" "$@"
+}
+
 cleanup() {
-  if [ -n "$app_pid" ]; then kill "$app_pid" 2>/dev/null || true; fi
-  docker compose down -v
+  if [ -n "$app_pid" ]; then
+    kill "$app_pid" 2>/dev/null || true
+    wait "$app_pid" 2>/dev/null || true
+  fi
+  compose down --volumes --remove-orphans >/dev/null 2>&1 || true
 }
 trap cleanup EXIT INT TERM
 
-docker compose up -d postgres
+validate_database_url
+compose up -d postgres-e2e
 attempt=0
-until docker compose exec -T postgres pg_isready -U postgres -d jit_fmcg >/dev/null 2>&1; do
+until compose exec -T postgres-e2e pg_isready -U postgres -d jit_fmcg_e2e >/dev/null 2>&1; do
   attempt=$((attempt + 1))
   if [ "$attempt" -ge 30 ]; then
-    echo "PostgreSQL did not become ready" >&2
+    echo "Isolated PostgreSQL test database did not become ready." >&2
     exit 1
   fi
   sleep 2
 done
 
-npm ci --prefer-offline --no-audit --no-fund
-npm run db:deploy
-npm run db:seed
-PLAYWRIGHT_E2E=1 npm run dev -- --hostname 127.0.0.1 --port 3100 &
+DATABASE_URL="$database_url" npm run db:deploy
+DATABASE_URL="$database_url" npm run db:seed
+DATABASE_URL="$database_url" PLAYWRIGHT_E2E=1 npm run dev -- --hostname 127.0.0.1 --port 3100 &
 app_pid=$!
 
 attempt=0
 until curl -fsS http://<scrubbed-url-domain>/catalog-e2e >/dev/null 2>&1; do
+  if ! kill -0 "$app_pid" 2>/dev/null; then
+    echo "Application exited before becoming ready." >&2
+    exit 1
+  fi
   attempt=$((attempt + 1))
   if [ "$attempt" -ge 60 ]; then
-    echo "Application did not become ready" >&2
+    echo "Application did not become ready." >&2
     exit 1
   fi
   sleep 2
 done
 
-RUN_DB_E2E=true PLAYWRIGHT_E2E=1 npx --yes @playwright/test@1.51.1 test tests/e2e/postgres-retailer.spec.ts
+DATABASE_URL="$database_url" RUN_DB_E2E=true PLAYWRIGHT_E2E=1 \
+  node_modules/.bin/playwright test tests/e2e/postgres-retailer.spec.ts
