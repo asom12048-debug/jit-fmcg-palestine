@@ -25,7 +25,7 @@ jobs:
         run: |
           lint_dir=$(mktemp -d "$RUNNER_TEMP/eslint.XXXXXX")
           cp scripts/eslint-ci.config.mjs "$lint_dir/eslint.config.mjs"
-          npm install --prefix "$lint_dir" --no-save --no-package-lock --no-audit --no-fund eslint@9.39.5 @eslint/eslintrc@3.3.5 eslint-config-next@15.5.29 typescript@5.9.3
+          npm install --prefix "$lint_dir" --no-save --no-package-lock --no-audit --no-fund eslint@9.39.5 @eslint/eslintrc@3.3.5 eslint-config-next@15.5.29 next@15.5.29 react@19.1.1 react-dom@19.1.1 typescript@5.9.3
           printf 'LINT_DIR=%s\n' "$lint_dir" >> "$GITHUB_ENV"
       - name: Verify ESLint rejects an unused import
         shell: bash
