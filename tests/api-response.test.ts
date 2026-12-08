@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { apiErrorResponse, apiSuccess, requestId } from "@/lib/api-response";
 
+function requestWithId(value: string): Request {
+  return { headers: new Headers({ "x-request-id": value }) } as Request;
+}
+
 describe("API response security", () => {
   it("accepts only UUID request IDs", () => {
     const valid = crypto.randomUUID();
-    const endpoint = "https://<scrubbed-url-domain>/api/health";
-    expect(requestId(new Request(endpoint, { headers: { "x-request-id": valid } }))).toBe(valid);
-    expect(requestId(new Request(endpoint, { headers: { "x-request-id": "attacker-controlled" } }))).not.toBe("attacker-controlled");
+    expect(requestId(requestWithId(valid))).toBe(valid);
+    expect(requestId(requestWithId("attacker-controlled"))).not.toBe("attacker-controlled");
   });
 
   it("returns strict JSON and no-store headers", async () => {
