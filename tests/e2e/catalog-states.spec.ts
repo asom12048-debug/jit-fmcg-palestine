@@ -32,12 +32,17 @@ const productsResponse = (data: typeof product[]) => ({ ok: true, data, requestI
 
 test("يعرض حالة التحميل ثم المنتجات", async ({ page }) => {
   await mockInsights(page);
+  let releaseProducts!: () => void;
+  const productsReleased = new Promise<void>((resolve) => { releaseProducts = resolve; });
   await page.route("**/api/products", async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 700));
+    await productsReleased;
     await route.fulfill({ json: productsResponse([product]) });
   });
   await page.goto("/catalog-e2e");
-  await expect(page.getByRole("status", { name: /جارٍ تحميل الكتالوج/ })).toBeVisible();
+  const loading = page.locator(".store-loading");
+  await expect(loading).toBeVisible();
+  await expect(loading).toContainText("جارٍ تحميل الكتالوج والمنتجات...");
+  releaseProducts();
   await expect(page.getByText("مياه معدنية", { exact: true })).toBeVisible();
 });
 
