@@ -22,6 +22,8 @@ project_name="jit-fmcg-e2e-$$"
 compose_file="docker-compose.e2e.yml"
 postgres_port="${JIT_E2E_POSTGRES_PORT:-55432}"
 database_url="postgresql://postgres:postgres@127.0.0.1:${postgres_port}/jit_fmcg_e2e?schema=public"
+app_host="127.0.0.1"
+app_port="3100"
 app_pid=""
 
 validate_database_url() {
@@ -63,11 +65,11 @@ done
 
 DATABASE_URL="$database_url" npm run db:deploy
 DATABASE_URL="$database_url" ALLOW_DEMO_SEED=true DEMO_SEED_PASSWORD="ci-e2e-demo-password" npm run db:seed
-DATABASE_URL="$database_url" PLAYWRIGHT_E2E=1 npm run dev -- --hostname 127.0.0.1 --port 3100 &
+DATABASE_URL="$database_url" PLAYWRIGHT_E2E=1 npm run dev -- --hostname "$app_host" --port "$app_port" &
 app_pid=$!
 
 attempt=0
-until curl -fsS http://<scrubbed-url-domain>/catalog-e2e >/dev/null 2>&1; do
+until curl -fsS "<scrubbed-url-domain>" >/dev/null 2>&1; do
   if ! kill -0 "$app_pid" 2>/dev/null; then
     echo "Application exited before becoming ready." >&2
     exit 1
