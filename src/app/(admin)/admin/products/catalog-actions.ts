@@ -13,7 +13,8 @@ export async function updateCatalogProduct(_previous: string, form: FormData): P
   if (!parsed.success) return "تحقق من الاسم والقسم ووصف العلبة قبل الحفظ.";
   const { id, name, category, brand, unitSize, active } = parsed.data;
   try {
-    await prisma.product.update({ where: { id }, data: { name, category, brand: brand || null, unitSize, isActive: active === "yes" } });
+    const saved = await prisma.product.updateMany({ where: { id, OR: [{ orderItems: { none: {} } }, { name, unitSize }] }, data: { name, category, brand: brand || null, unitSize, isActive: active === "yes" } });
+    if (!saved.count) return "الصنف غير موجود، أو له طلبات سابقة تمنع تغيير الاسم أو وصف العلبة حاليًا.";
   } catch { return "تعذر حفظ الصنف. حاول مجددًا."; }
   revalidatePath("/admin/products");
   revalidatePath("/retailer");
