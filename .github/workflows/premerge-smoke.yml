@@ -33,3 +33,15 @@ jobs:
         run: npm run premerge:check
       - name: Verify pre-merge failure diagnostics
         run: bash scripts/test-premerge-failures.sh
+
+  pr-check-report:
+    name: PR check report smoke test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Test PR check report
+        run: python3 scripts/test_review_pr_checks.py -v
