@@ -1,68 +1,71 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { readFile } from "node:fs/promises";
-import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "@/generated/prisma/client";
+import { Client } from "pg";
 
 const run = process.env.RUN_DB_TESTS === "true";
 const describeDb = run ? describe : describe.skip;
 const connectionString = process.env.DATABASE_URL ?? "postgresql://invalid";
-const db = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+const client = new Client({ connectionString });
 const suffix = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 const migrationPath = "prisma/migrations/20261208041000_backfill_cashback_redemption_intent/migration.sql";
-let userId = "";
-let retailerId = "";
-const orderIds: string[] = [];
-
-async function createOrder(redeemedCashback: string) {
-  const order = await db.order.create({
-    data: {
-      retailerId,
-      redeemCashbackRequested: false,
-      subtotalAmount: "100.00",
-      totalDiscountSaved: "0.00",
-      totalCashbackEarned: "0.0000",
-      redeemedCashback,
-      finalPayableCod: redeemedCashback === "0.0000" ? "100.00" : "90.00",
-    },
-  });
-  orderIds.push(order.id);
-  return order;
-}
 
 describeDb("historical cashback redemption intent backfill", () => {
   beforeAll(async () => {
-    await db.$queryRaw`SELECT 1`;
-    const user = await db.user.create({ data: { email: `cashback-backfill-${suffix}@jit.ps`, name: "اختبار ترحيل Cashback", passwordHash: "not-used", role: "RETAILER" } });
-    userId = user.id;
-    retailerId = (await db.retailerStore.create({ data: { ownerId: userId, shopName: "متجر اختبار الترحيل", city: "نابلس", zone: "اختبار" } })).id;
+    await client.connect();
   });
 
   afterAll(async () => {
-    if (orderIds.length) {
-      await db.cashbackLedger.deleteMany({ where: { orderId: { in: orderIds } } });
-      await db.order.deleteMany({ where: { id: { in: orderIds } } });
-    }
-    if (retailerId) await db.retailerStore.deleteMany({ where: { id: retailerId } });
-    if (userId) await db.user.deleteMany({ where: { id: userId } });
-    await db.$disconnect();
+    await client.end();
   });
 
   it("backfills amount evidence and ledger evidence, preserves no-evidence rows, and is idempotent", async () => {
-    const amountEvidence = await createOrder("10.0000");
-    const ledgerEvidence = await createOrder("0.0000");
-    const noEvidence = await createOrder("0.0000");
+    const userId = `backfill-user-${suffix}`;
+    const retailerId = `backfill-retailer-${suffix}`;
+    const amountOrderId = `backfill-amount-${suffix}`;
+    const ledgerOrderId = `backfill-ledger-${suffix}`;
+    const noEvidenceOrderId = `backfill-none-${suffix}`;
+    const ledgerId = `backfill-entry-${suffix}`;
 
-    await db.cashbackLedger.create({ data: { retailerId, orderId: ledgerEvidence.id, type: "REDEEMED", amount: "5.0000" } });
+    await client.query("BEGIN");
+    try {
+      await client.query(
+        `INSERT INTO "User" ("id", "email", "passwordHash", "name", "role", "createdAt", "updatedAt")
+         VALUES ($1, $2, 'not-used', 'اختبار ترحيل Cashback', 'RETAILER', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+        [userId, `cashback-backfill-${suffix}@jit.ps`],
+      );
+      await client.query(
+        `INSERT INTO "RetailerStore" ("id", "ownerId", "shopName", "city", "zone", "createdAt", "updatedAt")
+         VALUES ($1, $2, 'متجر اختبار الترحيل', 'نابلس', 'اختبار', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+        [retailerId, userId],
+      );
 
-    const sql = await readFile(migrationPath, "utf8");
-    await db.$executeRawUnsafe(sql);
-    await db.$executeRawUnsafe(sql);
+      const insertOrder = `INSERT INTO "Order"
+        ("id", "retailerId", "redeemCashbackRequested", "subtotalAmount", "totalDiscountSaved", "totalCashbackEarned", "redeemedCashback", "finalPayableCod", "createdAt", "updatedAt")
+        VALUES ($1, $2, false, 100.00, 0.00, 0.0000, $3, $4, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`;
+      await client.query(insertOrder, [amountOrderId, retailerId, "10.0000", "90.00"]);
+      await client.query(insertOrder, [ledgerOrderId, retailerId, "0.0000", "100.00"]);
+      await client.query(insertOrder, [noEvidenceOrderId, retailerId, "0.0000", "100.00"]);
+      await client.query(
+        `INSERT INTO "CashbackLedger" ("id", "retailerId", "orderId", "type", "amount", "createdAt")
+         VALUES ($1, $2, $3, 'REDEEMED', 5.0000, CURRENT_TIMESTAMP)`,
+        [ledgerId, retailerId, ledgerOrderId],
+      );
 
-    const rows = await db.order.findMany({ where: { id: { in: orderIds } }, select: { id: true, redeemCashbackRequested: true } });
-    const values = new Map(rows.map((row) => [row.id, row.redeemCashbackRequested]));
+      const sql = await readFile(migrationPath, "utf8");
+      await client.query(sql);
+      await client.query(sql);
 
-    expect(values.get(amountEvidence.id)).toBe(true);
-    expect(values.get(ledgerEvidence.id)).toBe(true);
-    expect(values.get(noEvidence.id)).toBe(false);
+      const result = await client.query<{ id: string; requested: boolean }>(
+        `SELECT "id", "redeemCashbackRequested" AS requested
+         FROM "Order" WHERE "id" = ANY($1::text[])`,
+        [[amountOrderId, ledgerOrderId, noEvidenceOrderId]],
+      );
+      const values = new Map(result.rows.map((row) => [row.id, row.requested]));
+      expect(values.get(amountOrderId)).toBe(true);
+      expect(values.get(ledgerOrderId)).toBe(true);
+      expect(values.get(noEvidenceOrderId)).toBe(false);
+    } finally {
+      await client.query("ROLLBACK");
+    }
   });
 });
