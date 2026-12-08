@@ -62,7 +62,7 @@ until compose exec -T postgres-e2e pg_isready -U postgres -d jit_fmcg_e2e >/dev/
 done
 
 DATABASE_URL="$database_url" npm run db:deploy
-DATABASE_URL="$database_url" npm run db:seed
+DATABASE_URL="$database_url" ALLOW_DEMO_SEED=true npm run db:seed
 DATABASE_URL="$database_url" PLAYWRIGHT_E2E=1 npm run dev -- --hostname 127.0.0.1 --port 3100 &
 app_pid=$!
 
