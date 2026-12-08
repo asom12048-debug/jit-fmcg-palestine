@@ -1,1 +1,5 @@
-import { RetailerStore } from "@/components/retailer-store";export default function Page(){return <RetailerStore/>}
+import { ResilientRetailerStore } from "@/components/resilient-retailer-store";
+
+export default function Page() {
+  return <ResilientRetailerStore />;
+}

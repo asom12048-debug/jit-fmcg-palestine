@@ -2,10 +2,13 @@ import type { Metadata } from "next";
 import { Toaster } from "sonner";
 import { DialogFocusManager } from "@/components/ui/dialog-focus-manager";
 import "./globals.css";
+import "./professional.css";
 
 export const metadata: Metadata = {
-  title: "JIT فلسطين",
-  description: "منصة توزيع سلع استهلاكية",
+  title: { default: "JIT فلسطين", template: "%s | JIT فلسطين" },
+  description: "منصة تشغيل وتوزيع موثوقة للتجارة اليومية",
+  applicationName: "JIT فلسطين",
+  formatDetection: { telephone: false },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -13,7 +16,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="ar" dir="rtl">
       <body>
         <DialogFocusManager />
-        <Toaster richColors position="top-center" />
+        <Toaster richColors closeButton position="top-center" toastOptions={{ duration: 5000 }} />
         {children}
       </body>
     </html>

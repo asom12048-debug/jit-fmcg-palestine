@@ -20,6 +20,7 @@
     "verify": "npm run db:generate && npm run typecheck && npm run test:run && npm run build",
     "test:watch": "npm run db:generate && vitest",
     "test:db": "sh scripts/test-with-postgres.sh",
+    "test:e2e:db": "sh scripts/test-e2e-with-postgres.sh",
     "verify:build": "sh scripts/verify-build.sh",
     "premerge:check": "bash scripts/premerge-check.sh",
     "docker:build": "sh scripts/docker-build.sh",
@@ -37,9 +38,9 @@
     "env:check:prisma": "node scripts/check-prisma-environment.mjs",
     "test:prisma-preflight": "node --test tests/scripts/prisma-environment.test.mjs",
     "db:generate:dry-run": "npm run db:schema:merge && node scripts/generate-prisma-with-mirror.mjs --dry-run",
-    "test:e2e": "npx --yes @playwright/test@1.51.1 test",
-    "test:e2e:install": "npx --yes playwright@1.51.1 install chromium",
-    "test:e2e:ui": "npx --yes @playwright/test@1.51.1 test --ui"
+    "test:e2e": "playwright test",
+    "test:e2e:install": "playwright install chromium",
+    "test:e2e:ui": "playwright test --ui"
   },
   "dependencies": {
     "bcryptjs": "3.0.3",
