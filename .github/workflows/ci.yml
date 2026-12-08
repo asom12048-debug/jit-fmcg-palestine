@@ -75,6 +75,8 @@ jobs:
         run: npm run db:check-client
       - name: Apply migrations
         run: npm run db:deploy
+      - name: Verify historical Cashback backfill
+        run: npx vitest run tests/integration/cashback-backfill-postgres.test.ts
       - name: TypeScript
         run: npm run typecheck
       - name: API and unit tests
