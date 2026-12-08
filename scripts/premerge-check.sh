@@ -5,6 +5,7 @@ EXPECTED_BRANCH="${EXPECTED_BRANCH:-feature/security-contract-hardening}"
 RUN_E2E="${RUN_E2E:-1}"
 RUN_DOCKER_BUILD="${RUN_DOCKER_BUILD:-1}"
 REQUIRE_GITLEAKS="${REQUIRE_GITLEAKS:-0}"
+PREMERGE_SMOKE="${PREMERGE_SMOKE:-0}"
 APP_PORT="${PORT:-3000}"
 BASE_URL="<scrubbed-url-domain>}"
 POSTGRES_SERVICE="postgres"
@@ -55,6 +56,13 @@ BEHIND_COUNT="$(git rev-list --count HEAD..origin/main)"
 
 NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]')"
 [[ "${NODE_MAJOR}" == "22" ]] || fail "Node.js 22 is required; found $(node --version)."
+
+if [[ "${PREMERGE_SMOKE}" == "1" ]]; then
+  log "Smoke mode verified tools, repository state, branch, origin/main freshness, and Node.js 22."
+  log "Verified branch ${VERIFIED_BRANCH} at ${VERIFIED_SHA}"
+  log "SUCCESS: pre-merge smoke check passed."
+  exit 0
+fi
 
 export DATABASE_URL="${DATABASE_URL:-postgresql://postgres:postgres@127.0.0.1:5432/jit_fmcg?schema=public}"
 export AUTH_SECRET="${AUTH_SECRET:-premerge-local-only-secret-change-me}"
