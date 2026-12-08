@@ -1,1 +1,15 @@
-import { prisma } from "@/lib/prisma";import { apiError, requireRole } from "@/lib/authorize";export async function GET(){try{await requireRole(["ADMIN","ACCOUNTANT"]);const items=await prisma.orderItem.findMany({where:{order:{status:"PENDING_PROCUREMENT"}},include:{product:{include:{supplier:true}}}});const map=new Map<string,{supplier:string;products:Map<string,{name:string;unitSize:string;quantity:number}>}>();for(const i of items){const s=map.get(i.product.supplierId)??{supplier:i.product.supplier.name,products:new Map()};const p=s.products.get(i.productId)??{name:i.product.name,unitSize:i.product.unitSize,quantity:0};p.quantity+=i.quantity;s.products.set(i.productId,p);map.set(i.product.supplierId,s);}return Response.json([...map.values()].map(s=>({supplier:s.supplier,products:[...s.products.values()]})));}catch(e){return apiError(e);}}
+import { apiSuccess } from "@/lib/api-response";
+import { apiError, requireRole } from "@/lib/authorize";
+import { buildProcurementSummary } from "@/lib/procurement";
+import { prisma } from "@/lib/prisma";
+
+export async function GET(request: Request) {
+  try {
+    await requireRole(["ADMIN", "ACCOUNTANT"]);
+    const items = await prisma.orderItem.findMany({ where: { order: { status: "PENDING_PROCUREMENT" } }, select: { orderId: true, productId: true, quantity: true, product: { select: { sku: true, name: true, unitSize: true, supplierId: true, supplier: { select: { name: true, phone: true, contactPerson: true } } } } } });
+    const suppliers = buildProcurementSummary(items);
+    return apiSuccess({ generatedAt: new Date().toISOString(), totals: { suppliers: suppliers.length, products: suppliers.reduce((sum, supplier) => sum + supplier.products.length, 0), quantity: suppliers.reduce((sum, supplier) => sum + supplier.totalQuantity, 0) }, suppliers }, { request });
+  } catch (error) {
+    return apiError(error, request);
+  }
+}

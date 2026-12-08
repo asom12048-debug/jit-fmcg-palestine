@@ -1,0 +1,292 @@
+// Warehouse domain reference. These models are merged into schema.prisma by scripts/merge-warehouse-schema.mjs before Prisma generation.
+
+enum WarehouseStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum LocationType {
+  RECEIVING
+  STORAGE
+  PICKING
+  STAGING
+  QUARANTINE
+  DAMAGED
+}
+
+enum StockBucket {
+  AVAILABLE
+  RESERVED
+  PICKED
+  LOADED
+  QUARANTINE
+  DAMAGED
+}
+
+enum StockMovementType {
+  PURCHASE_RECEIPT
+  RESERVATION
+  RESERVATION_RELEASE
+  PICK
+  LOAD
+  DELIVERY
+  DELIVERY_RETURN
+  CUSTOMER_RETURN
+  DAMAGE
+  EXPIRY
+  TRANSFER_OUT
+  TRANSFER_IN
+  ADJUSTMENT_IN
+  ADJUSTMENT_OUT
+}
+
+enum PurchaseOrderStatus {
+  DRAFT
+  APPROVED
+  PARTIALLY_RECEIVED
+  RECEIVED
+  CANCELLED
+}
+
+enum GoodsReceiptStatus {
+  DRAFT
+  POSTED
+  REVERSED
+}
+
+enum CountStatus {
+  DRAFT
+  IN_PROGRESS
+  REVIEW
+  POSTED
+  CANCELLED
+}
+
+model Warehouse {
+  id String @id @default(cuid())
+  code String @unique
+  name String
+  city String
+  address String?
+  status WarehouseStatus @default(ACTIVE)
+  locations WarehouseLocation[]
+  lots InventoryLot[]
+  balances StockBalance[]
+  movements StockMovement[]
+  purchaseOrders PurchaseOrder[]
+  receipts GoodsReceipt[]
+  counts CycleCount[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([city, status])
+}
+
+model WarehouseLocation {
+  id String @id @default(cuid())
+  warehouseId String
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  code String
+  name String
+  type LocationType @default(STORAGE)
+  isActive Boolean @default(true)
+  balances StockBalance[]
+  movements StockMovement[]
+  countLines CycleCountLine[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([warehouseId, code])
+  @@index([warehouseId, type, isActive])
+}
+
+model ProductUnit {
+  id String @id @default(cuid())
+  productId String
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  code String
+  name String
+  barcode String? @unique
+  baseQuantity Int
+  isPurchaseUnit Boolean @default(false)
+  isSaleUnit Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([productId, code])
+  @@index([productId, isSaleUnit])
+}
+
+model InventoryLot {
+  id String @id @default(cuid())
+  warehouseId String
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  productId String
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  lotNumber String
+  manufacturedAt DateTime?
+  expiresAt DateTime?
+  unitCost Decimal @db.Decimal(14,4)
+  isBlocked Boolean @default(false)
+  balances StockBalance[]
+  movements StockMovement[]
+  receiptItems GoodsReceiptItem[]
+  countLines CycleCountLine[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([warehouseId, productId, lotNumber])
+  @@index([productId, expiresAt])
+  @@index([warehouseId, isBlocked])
+}
+
+model StockBalance {
+  id String @id @default(cuid())
+  warehouseId String
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  locationId String
+  location WarehouseLocation @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  productId String
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  lotId String?
+  lot InventoryLot? @relation(fields: [lotId], references: [id], onDelete: Restrict)
+  bucket StockBucket
+  quantity Int @default(0)
+  version Int @default(0)
+  updatedAt DateTime @updatedAt
+  @@unique([locationId, productId, lotId, bucket])
+  @@index([warehouseId, productId, bucket])
+  @@index([productId, quantity])
+}
+
+model StockMovement {
+  id String @id @default(cuid())
+  warehouseId String
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  locationId String
+  location WarehouseLocation @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  productId String
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  lotId String?
+  lot InventoryLot? @relation(fields: [lotId], references: [id], onDelete: Restrict)
+  type StockMovementType
+  bucket StockBucket
+  quantity Int
+  balanceBefore Int
+  balanceAfter Int
+  referenceType String
+  referenceId String
+  idempotencyKey String @unique
+  actorId String
+  reason String?
+  createdAt DateTime @default(now())
+  @@index([warehouseId, createdAt])
+  @@index([productId, createdAt])
+  @@index([referenceType, referenceId])
+}
+
+model PurchaseOrder {
+  id String @id @default(cuid())
+  number String @unique
+  supplierId String
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  warehouseId String
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  status PurchaseOrderStatus @default(DRAFT)
+  expectedAt DateTime?
+  notes String?
+  items PurchaseOrderItem[]
+  receipts GoodsReceipt[]
+  createdById String
+  approvedById String?
+  approvedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([supplierId, status])
+  @@index([warehouseId, expectedAt])
+}
+
+model PurchaseOrderItem {
+  id String @id @default(cuid())
+  purchaseOrderId String
+  purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  productId String
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  orderedQuantity Int
+  receivedQuantity Int @default(0)
+  unitCost Decimal @db.Decimal(14,4)
+  @@unique([purchaseOrderId, productId])
+}
+
+model GoodsReceipt {
+  id String @id @default(cuid())
+  number String @unique
+  supplierDocumentNumber String?
+  purchaseOrderId String
+  purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
+  warehouseId String
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  receivingLocationId String
+  status GoodsReceiptStatus @default(DRAFT)
+  items GoodsReceiptItem[]
+  idempotencyKey String @unique
+  createdById String
+  postedById String?
+  postedAt DateTime?
+  reversedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([purchaseOrderId, supplierDocumentNumber])
+  @@index([warehouseId, status, createdAt])
+}
+
+model GoodsReceiptItem {
+  id String @id @default(cuid())
+  receiptId String
+  receipt GoodsReceipt @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+  productId String
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  lotId String?
+  lot InventoryLot? @relation(fields: [lotId], references: [id], onDelete: Restrict)
+  acceptedQuantity Int
+  rejectedQuantity Int @default(0)
+  rejectionReason String?
+  unitCost Decimal @db.Decimal(14,4)
+  @@index([receiptId, productId])
+}
+
+model CycleCount {
+  id String @id @default(cuid())
+  number String @unique
+  warehouseId String
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  status CountStatus @default(DRAFT)
+  blindCount Boolean @default(true)
+  lines CycleCountLine[]
+  assignedToId String?
+  createdById String
+  reviewedById String?
+  postedById String?
+  startedAt DateTime?
+  postedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([warehouseId, status, createdAt])
+}
+
+model CycleCountLine {
+  id String @id @default(cuid())
+  cycleCountId String
+  cycleCount CycleCount @relation(fields: [cycleCountId], references: [id], onDelete: Cascade)
+  locationId String
+  location WarehouseLocation @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  productId String
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  lotId String?
+  lot InventoryLot? @relation(fields: [lotId], references: [id], onDelete: Restrict)
+  systemQuantity Int
+  countedQuantity Int?
+  variance Int?
+  reasonCode String?
+  notes String?
+  countedById String?
+  countedAt DateTime?
+  @@unique([cycleCountId, locationId, productId, lotId])
+  @@index([cycleCountId, variance])
+}

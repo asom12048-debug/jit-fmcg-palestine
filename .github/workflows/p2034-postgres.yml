@@ -50,7 +50,6 @@ jobs:
     name: PostgreSQL Serializable / P2034
     runs-on: ubuntu-latest
     timeout-minutes: 15
-
     services:
       postgres:
         image: postgres:16-alpine
@@ -58,31 +57,26 @@ jobs:
           POSTGRES_DB: jit_fmcg_p2034_ci
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
+        ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U postgres -d jit_fmcg_p2034_ci"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 12
-
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/jit_fmcg_p2034_ci?schema=public
       RUN_DB_TESTS: "true"
       AUTH_SECRET: ci-p2034-only-not-for-production
       AUTH_TRUST_HOST: "true"
       CI: "true"
-
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
-
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
           node-version: 24
           package-manager-cache: false
-
       - name: Restore npm download cache
         id: npm-cache
         uses: actions/cache@v4
@@ -91,20 +85,14 @@ jobs:
           key: ${{ runner.os }}-node24-npm-${{ hashFiles('package-lock.json', 'package.json') }}
           restore-keys: |
             ${{ runner.os }}-node24-npm-
-
       - name: Install dependencies
         run: npm ci --prefer-offline --no-audit --no-fund
-
       - name: Report dependency cache
-        run: |
-          echo "npm cache hit: ${{ steps.npm-cache.outputs.cache-hit }}" >> "$GITHUB_STEP_SUMMARY"
-
+        run: echo "npm cache hit: ${{ steps.npm-cache.outputs.cache-hit }}" >> "$GITHUB_STEP_SUMMARY"
       - name: Test Prisma Client fingerprint with coverage
         run: npm run test:coverage:prisma-fingerprint
-
       - name: Verify coverage threshold failure is enforced
         run: npm run test:coverage:threshold-failure
-
       - name: Upload Prisma fingerprint coverage
         if: always()
         uses: actions/upload-artifact@v4
@@ -113,31 +101,25 @@ jobs:
           path: coverage/prisma-fingerprint
           if-no-files-found: error
           retention-days: 14
-
+      - name: Merge operations schema before cache lookup
+        run: npm run db:schema:merge
       - name: Restore generated Prisma Client
         id: prisma-client-cache
         uses: actions/cache@v4
         with:
           path: src/generated/prisma
-          key: ${{ runner.os }}-node24-prisma-client-${{ hashFiles('prisma/schema.prisma', 'prisma.config.ts', 'package-lock.json', 'package.json', 'tsconfig.json') }}
-
+          key: ${{ runner.os }}-node24-prisma-client-v2-${{ hashFiles('prisma/schema.prisma', 'prisma.config.ts', 'package-lock.json', 'package.json', 'tsconfig.json') }}
       - name: Generate Prisma Client on cache miss
         if: steps.prisma-client-cache.outputs.cache-hit != 'true'
         run: npm run db:generate
-
       - name: Verify Prisma Client matches inputs
         run: npm run db:check-client
-
       - name: Report Prisma Client cache
-        run: |
-          echo "Prisma Client cache hit: ${{ steps.prisma-client-cache.outputs.cache-hit }}" >> "$GITHUB_STEP_SUMMARY"
-
+        run: echo "Prisma Client cache hit: ${{ steps.prisma-client-cache.outputs.cache-hit }}" >> "$GITHUB_STEP_SUMMARY"
       - name: Apply database migrations
         run: npm run db:deploy
-
       - name: Run P2034 PostgreSQL integration test
         run: npx vitest run tests/integration/p2034-postgres.test.ts --reporter=verbose
-
       - name: Show PostgreSQL logs on failure
         if: failure()
         run: docker logs "${{ job.services.postgres.id }}" 2>&1 || true

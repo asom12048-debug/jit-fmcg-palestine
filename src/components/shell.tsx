@@ -1,10 +1,20 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { LogoutButton } from "./logout-button";
 import { BoxIcon, ChartIcon, HomeIcon, ReceiptIcon, ShieldIcon, TruckIcon } from "./ui/icons";
 
 const icons = [HomeIcon, BoxIcon, ReceiptIcon, TruckIcon, ChartIcon];
 
+function isCurrentPath(pathname: string, href: string) {
+  if (href === "/") return pathname === href;
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
 export function Shell({ title, links, children }: { title: string; links: { href: string; label: string }[]; children: React.ReactNode }) {
+  const pathname = usePathname();
+
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main-content">انتقل إلى المحتوى</a>
@@ -12,10 +22,10 @@ export function Shell({ title, links, children }: { title: string; links: { href
         <div className="shell-container topbar-inner">
           <Link href="/" className="brand" aria-label="JIT فلسطين، الصفحة الرئيسية">
             <span className="brand-mark" aria-hidden="true"><span>J</span></span>
-            <span><strong>JIT فلسطين</strong><small>تجارة أسرع. نمو أوضح.</small></span>
+            <span><strong>JIT فلسطين</strong><small>تشغيل موثوق لسلسلة التوزيع</small></span>
           </Link>
           <div className="topbar-actions">
-            <span className="trust-chip"><ShieldIcon width={16}/><span>اتصال آمن</span></span>
+            <span className="trust-chip"><ShieldIcon width={16}/><span>جلسة محمية</span></span>
             <LogoutButton />
           </div>
         </div>
@@ -26,7 +36,12 @@ export function Shell({ title, links, children }: { title: string; links: { href
         <nav className="shell-container main-nav" aria-label="التنقل الرئيسي">
           {links.map((link, index) => {
             const Icon = icons[index % icons.length];
-            return <Link key={link.href} href={link.href}><Icon/><span>{link.label}</span></Link>;
+            const active = isCurrentPath(pathname, link.href);
+            return (
+              <Link key={link.href} href={link.href} className={active ? "active" : undefined} aria-current={active ? "page" : undefined}>
+                <Icon/><span>{link.label}</span>
+              </Link>
+            );
           })}
         </nav>
       </header>

@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
-import RetailerStore from "@/components/retailer-store";
+import { DialogFocusBridge } from "@/components/dialog-focus-bridge";
+import { RetailerStore } from "@/components/retailer-store";
 
 export default function CatalogE2EPage() {
   if (process.env.NODE_ENV === "production" && process.env.PLAYWRIGHT_E2E !== "1") notFound();
-  return <main className="container page-shell"><RetailerStore /></main>;
+  return <main className="container page-shell"><DialogFocusBridge/><RetailerStore/></main>;
 }

@@ -1,1 +1,32 @@
-import { prisma } from "@/lib/prisma";import { apiError, HttpError, requireRole } from "@/lib/authorize";import { D } from "@/lib/money";import { z } from "zod";const schema=z.object({orderId:z.string(),cashCollected:z.coerce.number().nonnegative()});export async function POST(req:Request){try{const s=await requireRole(["DRIVER"]);const x=schema.parse(await req.json());const out=await prisma.$transaction(async tx=>{const o=await tx.order.findUnique({where:{id:x.orderId},include:{shift:true}});if(!o||!o.shift||o.shift.driverId!==s.user.id)throw new HttpError(404,"ORDER_NOT_ASSIGNED");if(o.status!=="LOADED_ON_VEHICLE"||o.shift.status!=="OPEN")throw new HttpError(409,"ORDER_OR_SHIFT_CLOSED");if(!D(x.cashCollected).eq(o.finalPayableCod))throw new HttpError(400,"CASH_MUST_EQUAL_COD");const earned=await tx.cashbackLedger.findFirst({where:{orderId:o.id,type:"EARNED"}});if(earned)throw new HttpError(409,"DELIVERY_ALREADY_CREDITED");await tx.order.update({where:{id:o.id},data:{status:"DELIVERED_PAID",deliveredAt:new Date()}});await tx.driverShift.update({where:{id:o.shiftId!},data:{totalCollectedCash:{increment:o.finalPayableCod},currentCashInHand:{increment:o.finalPayableCod}}});if(o.totalCashbackEarned.gt(0)){await tx.cashbackLedger.create({data:{retailerId:o.retailerId,orderId:o.id,type:"EARNED",amount:o.totalCashbackEarned}});await tx.retailerStore.update({where:{id:o.retailerId},data:{cashbackBalance:{increment:o.totalCashbackEarned}}});}return{ok:true};});return Response.json(out);}catch(e){return apiError(e);}}
+import { apiSuccess } from "@/lib/api-response";
+import { apiError, HttpError, requireRole } from "@/lib/authorize";
+import { D } from "@/lib/money";
+import { prisma } from "@/lib/prisma";
+import { z } from "zod";
+
+const schema = z.object({ orderId: z.string(), cashCollected: z.coerce.number().nonnegative() });
+
+export async function POST(request: Request) {
+  try {
+    const session = await requireRole(["DRIVER"]);
+    const input = schema.parse(await request.json());
+    const result = await prisma.$transaction(async (transaction) => {
+      const order = await transaction.order.findUnique({ where: { id: input.orderId }, include: { shift: true } });
+      if (!order || !order.shift || order.shift.driverId !== session.user.id) throw new HttpError(404, "ORDER_NOT_ASSIGNED");
+      if (order.status !== "LOADED_ON_VEHICLE" || order.shift.status !== "OPEN") throw new HttpError(409, "ORDER_OR_SHIFT_CLOSED");
+      if (!D(input.cashCollected).eq(order.finalPayableCod)) throw new HttpError(400, "CASH_MUST_EQUAL_COD");
+      const earned = await transaction.cashbackLedger.findFirst({ where: { orderId: order.id, type: "EARNED" } });
+      if (earned) throw new HttpError(409, "DELIVERY_ALREADY_CREDITED");
+      await transaction.order.update({ where: { id: order.id }, data: { status: "DELIVERED_PAID", deliveredAt: new Date() } });
+      await transaction.driverShift.update({ where: { id: order.shiftId! }, data: { totalCollectedCash: { increment: order.finalPayableCod }, currentCashInHand: { increment: order.finalPayableCod } } });
+      if (order.totalCashbackEarned.gt(0)) {
+        await transaction.cashbackLedger.create({ data: { retailerId: order.retailerId, orderId: order.id, type: "EARNED", amount: order.totalCashbackEarned } });
+        await transaction.retailerStore.update({ where: { id: order.retailerId }, data: { cashbackBalance: { increment: order.totalCashbackEarned } } });
+      }
+      return { orderId: order.id, status: "DELIVERED_PAID" as const };
+    });
+    return apiSuccess(result, { request });
+  } catch (error) {
+    return apiError(error, request);
+  }
+}

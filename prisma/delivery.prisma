@@ -1,0 +1,74 @@
+enum DeliveryStatus {
+  PLANNED
+  LOADED
+  OUT_FOR_DELIVERY
+  DELIVERED
+  PARTIALLY_DELIVERED
+  FAILED
+  CLOSED
+}
+
+enum PaymentMethod {
+  CASH
+  BANK_TRANSFER
+  CREDIT
+}
+
+model DeliveryRun {
+  id String @id @default(cuid())
+  number String @unique
+  warehouseId String
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  driverId String
+  driver User @relation(fields: [driverId], references: [id], onDelete: Restrict)
+  status DeliveryStatus @default(PLANNED)
+  stops DeliveryStop[]
+  loadedById String?
+  loadedAt DateTime?
+  departedAt DateTime?
+  closedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([warehouseId, status, createdAt])
+  @@index([driverId, status])
+}
+
+model DeliveryStop {
+  id String @id @default(cuid())
+  runId String
+  run DeliveryRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  orderId String @unique
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  sequence Int
+  status DeliveryStatus @default(PLANNED)
+  deliveredItems DeliveryItem[]
+  recipientName String?
+  proofCode String?
+  signatureData String?
+  proofImageUrl String?
+  latitude Decimal? @db.Decimal(10,7)
+  longitude Decimal? @db.Decimal(10,7)
+  paymentMethod PaymentMethod?
+  amountCollected Decimal @default(0) @db.Decimal(14,2)
+  failureReason String?
+  deliveredAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([runId, sequence])
+  @@index([runId, status])
+}
+
+model DeliveryItem {
+  id String @id @default(cuid())
+  stopId String
+  stop DeliveryStop @relation(fields: [stopId], references: [id], onDelete: Cascade)
+  orderItemId String
+  orderItem OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  productId String
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  loadedQuantity Int
+  deliveredQuantity Int @default(0)
+  returnedQuantity Int @default(0)
+  damagedQuantity Int @default(0)
+  @@unique([stopId, orderItemId])
+}
