@@ -1,6 +1,6 @@
 # Hasad storefront integration
 
-First integration slice, not a production deployment. `/admin/products` edits existing catalog records. `/retailer` shows active discounted products using the existing net price helper. The order and wallet engines are unchanged. No schema migration is included.
+First integration slice, not a production deployment. `/admin/products` edits existing catalog records. `/retailer` shows active discounted products using the existing net price helper. The order and wallet engines are unchanged. No schema migration is included. The included tests have not been run in this environment.
 
 ## Required checks before merge
 
