@@ -1,4 +1,4 @@
-name: Dependency remediation
+name: Dependency verification
 
 on:
   push:
@@ -6,48 +6,40 @@ on:
       - phase-1-dependency-audit
     paths:
       - package.json
+      - package-lock.json
+      - .github/workflows/dependency-remediation.yml
+  pull_request:
+    paths:
+      - package.json
+      - package-lock.json
       - .github/workflows/dependency-remediation.yml
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: dependency-remediation-${{ github.ref }}
-  cancel-in-progress: false
+  group: dependency-verification-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  update-lockfile-and-verify:
-    if: github.actor != 'github-actions[bot]'
-    runs-on: ubuntu-latest
+  verify-lockfile-and-dependencies:
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - name: Check out branch
-        uses: actions/checkout@v4
-        with:
-          ref: phase-1-dependency-audit
-          fetch-depth: 0
+      - name: Check out revision
+        uses: actions/checkout@v6
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: '24'
-          cache: npm
+          node-version: 24
+          package-manager-cache: false
 
-      - name: Regenerate lockfile without force
-        run: npm install --package-lock-only --ignore-scripts
-
-      - name: Commit refreshed lockfile immediately
+      - name: Verify package-lock is synchronized
         run: |
-          if git diff --quiet -- package-lock.json; then
-            echo "package-lock.json is already current"
-          else
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add package-lock.json
-            git commit -m "chore(deps): refresh lockfile after security upgrades"
-            git push origin HEAD:phase-1-dependency-audit
-          fi
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          git diff --exit-code -- package-lock.json
 
       - name: Clean install
         run: npm ci --prefer-offline --no-audit --no-fund
