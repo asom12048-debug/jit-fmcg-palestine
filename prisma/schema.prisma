@@ -7,11 +7,34 @@ datasource db {
   provider = "postgresql"
 }
 
-enum UserRole { RETAILER DRIVER ACCOUNTANT ADMIN }
-enum OrderStatus { PENDING_PROCUREMENT LOADED_ON_VEHICLE DELIVERED_PAID DELIVERED_CREDIT POSTPONED_CLOSED }
-enum CashbackType { EARNED REDEEMED }
-enum ShiftStatus { OPEN ZEROED_OUT }
-enum CashTransactionType { SHIFT_OPENING ATM_DEPOSIT CASH_TO_ACCOUNTANT VARIANCE DELIVERY_COLLECTION }
+enum UserRole {
+  RETAILER
+  DRIVER
+  ACCOUNTANT
+  ADMIN
+}
+enum OrderStatus {
+  PENDING_PROCUREMENT
+  LOADED_ON_VEHICLE
+  DELIVERED_PAID
+  DELIVERED_CREDIT
+  POSTPONED_CLOSED
+}
+enum CashbackType {
+  EARNED
+  REDEEMED
+}
+enum ShiftStatus {
+  OPEN
+  ZEROED_OUT
+}
+enum CashTransactionType {
+  SHIFT_OPENING
+  ATM_DEPOSIT
+  CASH_TO_ACCOUNTANT
+  VARIANCE
+  DELIVERY_COLLECTION
+}
 
 model User {
   id String @id @default(cuid())
