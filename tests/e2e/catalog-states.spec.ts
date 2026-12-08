@@ -40,10 +40,13 @@ test("يعرض حالة التحميل ثم المنتجات", async ({ page }) 
   });
   await page.goto("/catalog-e2e");
   const loading = page.locator(".store-loading");
-  await expect(loading).toBeVisible();
+  await expect(loading).toBeAttached();
+  await expect(loading).toHaveAttribute("role", "status");
+  await expect(loading).toHaveAttribute("aria-busy", "true");
   await expect(loading).toContainText("جارٍ تحميل الكتالوج والمنتجات...");
   releaseProducts();
   await expect(page.getByText("مياه معدنية", { exact: true })).toBeVisible();
+  await expect(loading).toBeDetached();
 });
 
 test("يعرض الخطأ ثم يتعافى بعد إعادة المحاولة", async ({ page }) => {
