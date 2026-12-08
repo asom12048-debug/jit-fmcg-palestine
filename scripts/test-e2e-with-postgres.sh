@@ -69,7 +69,7 @@ DATABASE_URL="$database_url" PLAYWRIGHT_E2E=1 npm run dev -- --hostname "$app_ho
 app_pid=$!
 
 attempt=0
-until curl -fsS "<scrubbed-url-domain>" >/dev/null 2>&1; do
+until curl --proto http --silent --show-error --output /dev/null --max-time 5 "$app_host:$app_port/catalog-e2e"; do
   if ! kill -0 "$app_pid" 2>/dev/null; then
     echo "Application exited before becoming ready." >&2
     exit 1
