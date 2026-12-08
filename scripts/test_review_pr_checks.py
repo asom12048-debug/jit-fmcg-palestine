@@ -6,13 +6,14 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
+from urllib.parse import urlunsplit
 
 import review_pr_checks as script
 
 
 class ReviewPRChecksTest(unittest.TestCase):
     def test_saves_failed_check_and_log_for_requested_pr(self):
-        link = f'https://<scrubbed-url-domain>/%7Bscript.DEFAULT_REPO%7D/actions/runs/123/job/456'
+        link = urlunsplit(('https', 'github.com', f'/{script.DEFAULT_REPO}/actions/runs/123/job/456', '', ''))
         checks = [{'bucket': 'fail', 'name': 'verify', 'link': link}]
         responses = [
             subprocess.CompletedProcess([], 1, json.dumps(checks), ''),
