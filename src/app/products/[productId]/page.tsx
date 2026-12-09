@@ -1,25 +1,36 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import { auth } from "@/auth";
 import { CatalogGalleryView } from "@/components/catalog-gallery-view";
 import { CatalogImage } from "@/components/catalog-product-media";
 import { CatalogProductShare } from "@/components/catalog-product-share";
 import { catalogProductPath } from "@/lib/catalog-product-path";
 import { publicProduct } from "@/lib/public-product";
+import { publicProductJsonLd, publicProductMetadata, publicSiteOrigin } from "@/lib/public-product-seo";
 import "../../(retailer)/retailer/catalog/[productId]/product-detail.css";
 
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false, follow: false } };
+const loadProduct = cache(publicProduct);
+type Props = { params: Promise<{ productId: string }> };
 
-export default async function PublicProductPage({ params }: { params: Promise<{ productId: string }> }) {
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const item = await loadProduct((await params).productId);
+  return publicProductMetadata(item, publicSiteOrigin(process.env.PUBLIC_SITE_URL));
+}
+
+export default async function PublicProductPage({ params }: Props) {
   const { productId } = await params;
-  const item = await publicProduct(productId);
+  const item = await loadProduct(productId);
   if (!item) notFound();
+  const origin = publicSiteOrigin(process.env.PUBLIC_SITE_URL);
   const session = await auth();
   const isRetailer = session?.user.role === "RETAILER";
   const retailerPath = catalogProductPath(item.id);
   const href = isRetailer ? retailerPath : `/login?${new URLSearchParams({ callbackUrl: retailerPath })}`;
   return <main className="store-page catalog-product-detail" style={{ maxWidth: "70rem", marginInline: "auto", padding: "1rem" }} dir="rtl" lang="ar">
+    {origin && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: publicProductJsonLd(item, origin) }} />}
     <p>حصاد للأعمال · معاينة الصنف</p>
     <div className="catalog-detail-grid">
       <div className="card catalog-detail-media">{item.photos.length ? <CatalogGalleryView photos={item.photos} name={item.name} width={640} height={420} /> : <p>لا توجد صور لهذا الصنف.</p>}</div>
