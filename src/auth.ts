@@ -1,10 +1,16 @@
+import { createHmac } from "node:crypto";
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { compare } from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { authConfig } from "@/auth.config";
-import { digestResetValue } from "@/lib/password-reset-policy";
+
+function credentialVersion(storedBcrypt: string) {
+  const secret = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET;
+  if (!secret) throw new Error("Missing authentication secret");
+  return createHmac("sha256", secret).update("hasad:credential-version:v1\0").update(storedBcrypt).digest("hex");
+}
 
 const credentialsSchema = z.object({ email: z.string().email(), password: z.string().min(6) });
 export const { handlers, auth, signIn, signOut } = NextAuth({
@@ -20,7 +26,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       }
       if (typeof token.id !== "string" || typeof token.credentialVersion !== "string") return null;
       const account = await prisma.user.findUnique({ where: { id: token.id }, select: { passwordHash: true, role: true } });
-      if (!account || token.credentialVersion !== digestResetValue(account.passwordHash)) return null;
+      if (!account || token.credentialVersion !== credentialVersion(account.passwordHash)) return null;
       token.role = account.role;
       return token;
     },
@@ -29,6 +35,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     const parsed = credentialsSchema.safeParse(raw); if (!parsed.success) return null;
     const user = await prisma.user.findUnique({ where: { email: parsed.data.email.toLowerCase() } });
     if (!user || !(await compare(parsed.data.password, user.passwordHash))) return null;
-    return { id: user.id, name: user.name, email: user.email, role: user.role, credentialVersion: digestResetValue(user.passwordHash) };
+    return { id: user.id, name: user.name, email: user.email, role: user.role, credentialVersion: credentialVersion(user.passwordHash) };
   } })]
 });

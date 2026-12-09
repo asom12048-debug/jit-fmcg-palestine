@@ -31,7 +31,7 @@ describeDb("PostgreSQL password recovery", () => {
       const updated = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
       expect(await compare(nextPassword, updated.passwordHash)).toBe(true);
       expect(await compare(oldPassword, updated.passwordHash)).toBe(false);
-      expect(digestResetValue(updated.passwordHash)).not.toBe(digestResetValue(oldHash));
+      expect(updated.passwordHash).not.toBe(oldHash);
     } finally {
       await prisma.user.delete({ where: { id: user.id } });
     }

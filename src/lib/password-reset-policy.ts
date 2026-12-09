@@ -1,8 +1,12 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 
 export const resetLifetimeMinutes = 20;
 export const resetTokenPattern = /^[a-f0-9]{64}$/;
-export const digestResetValue = (value: string) => createHash("sha256").update(value).digest("hex");
+// A reset token is a uniformly random 256-bit key, not a user password.
+export function digestResetValue(token: string) {
+  if (!resetTokenPattern.test(token)) throw new Error("Invalid reset token");
+  return createHmac("sha256", Buffer.from(token, "hex")).update("hasad:password-reset:v1").digest("hex");
+}
 export const createResetToken = () => randomBytes(32).toString("hex");
 
 export function validResetPassword(password: unknown, confirmation: unknown): password is string {
