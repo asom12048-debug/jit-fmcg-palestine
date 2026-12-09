@@ -1,6 +1,14 @@
 import "../../driver.css";
-import { Shell } from "@/components/shell";
+import "@/app/hasad-reference.css";
+import { HasadWorkspace } from "@/components/hasad-workspace";
+import { currentFieldAgent } from "@/lib/shop-field-agents";
 
-export default function DriverLayout({ children }: { children: React.ReactNode }) {
-  return <Shell title="لوحة السائق" links={[{ href: "/driver", label: "الوردية والتسليم" }]}>{children}</Shell>;
+export default async function DriverLayout({ children }: { children: React.ReactNode }) {
+ const agent = await currentFieldAgent();
+ const links: React.ComponentProps<typeof HasadWorkspace>["links"] = [
+  { href: "/driver", label: "الوردية والتسليم", icon: "truck" },
+  { href: "/driver/locations", label: "مواقع المحلات", icon: "box" },
+ ];
+ if (agent) links.push({ href: "/driver/shops", label: "إضافة محل", icon: "receipt" }, { href: "/driver/shops/tracking", label: "محلاتي", icon: "chart" });
+ return <HasadWorkspace title={agent ? "مساحة المندوب" : "لوحة السائق"} brand="حصاد | العمل الميداني" links={links}>{children}</HasadWorkspace>;
 }

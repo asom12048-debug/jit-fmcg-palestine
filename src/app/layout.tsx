@@ -3,6 +3,7 @@ import { Toaster } from "sonner";
 import { DialogFocusManager } from "@/components/ui/dialog-focus-manager";
 import "./globals.css";
 import "./professional.css";
+import "./workspace-mobile.css";
 
 export const metadata: Metadata = {
   title: { default: "JIT فلسطين", template: "%s | JIT فلسطين" },

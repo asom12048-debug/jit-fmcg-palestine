@@ -1,0 +1,4 @@
+ALTER TABLE "StorefrontProduct" ADD COLUMN "imageBytes" BYTEA, ADD COLUMN "imageMime" TEXT;
+ALTER TABLE "StorefrontBrandMedia" ADD COLUMN "imageBytes" BYTEA, ADD COLUMN "imageMime" TEXT;
+ALTER TABLE "StorefrontProduct" ADD CONSTRAINT "StorefrontProduct_image_upload_valid" CHECK (("imageBytes" IS NULL AND "imageMime" IS NULL) OR ("imageBytes" IS NOT NULL AND "imageMime" IS NOT NULL AND "imageMime" IN ('image/jpeg','image/png','image/webp') AND octet_length("imageBytes") BETWEEN 1 AND 768000));
+ALTER TABLE "StorefrontBrandMedia" ADD CONSTRAINT "StorefrontBrandMedia_image_upload_valid" CHECK (("imageBytes" IS NULL AND "imageMime" IS NULL) OR ("imageBytes" IS NOT NULL AND "imageMime" IS NOT NULL AND "imageMime" IN ('image/jpeg','image/png','image/webp') AND octet_length("imageBytes") BETWEEN 1 AND 768000));

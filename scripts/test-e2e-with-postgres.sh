@@ -24,6 +24,8 @@ postgres_port="${JIT_E2E_POSTGRES_PORT:-55432}"
 database_url="postgresql://postgres:postgres@127.0.0.1:${postgres_port}/jit_fmcg_e2e?schema=public"
 app_host="127.0.0.1"
 app_port="3100"
+# The canonical origin is metadata only; browser requests stay on the local app.
+canonical_origin="$(node -p 'new URL("https:catalog.example.test").origin')"
 app_pid=""
 
 validate_database_url() {
@@ -65,11 +67,11 @@ done
 
 DATABASE_URL="$database_url" npm run db:deploy
 DATABASE_URL="$database_url" ALLOW_DEMO_SEED=true DEMO_SEED_PASSWORD="ci-e2e-demo-password" npm run db:seed
-DATABASE_URL="$database_url" PLAYWRIGHT_E2E=1 npm run dev -- --hostname "$app_host" --port "$app_port" &
+DATABASE_URL="$database_url" PUBLIC_SITE_URL="$canonical_origin" PLAYWRIGHT_E2E=1 npm run dev -- --hostname "$app_host" --port "$app_port" &
 app_pid=$!
 
 attempt=0
-until curl --proto http --silent --show-error --output /dev/null --max-time 5 "$app_host:$app_port/catalog-e2e"; do
+until curl --proto http --fail --silent --output /dev/null --max-time 5 "$app_host:$app_port/catalog-e2e"; do
   if ! kill -0 "$app_pid" 2>/dev/null; then
     echo "Application exited before becoming ready." >&2
     exit 1
@@ -82,5 +84,5 @@ until curl --proto http --silent --show-error --output /dev/null --max-time 5 "$
   sleep 2
 done
 
-DATABASE_URL="$database_url" RUN_DB_E2E=true PLAYWRIGHT_E2E=1 \
-  node_modules/.bin/playwright test tests/e2e/postgres-retailer.spec.ts
+DATABASE_URL="$database_url" PUBLIC_SITE_URL="$canonical_origin" RUN_DB_E2E=true PLAYWRIGHT_E2E=1 \
+  node_modules/.bin/playwright test tests/e2e/product-sitemap.spec.ts tests/e2e/postgres-retailer.spec.ts --workers=1
