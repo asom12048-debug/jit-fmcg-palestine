@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { CatalogGalleryView } from "@/components/catalog-gallery-view";
 import { CatalogImage } from "@/components/catalog-product-media";
 import { CatalogProductOrder } from "@/components/catalog-product-order";
+import { CatalogProductShare } from "@/components/catalog-product-share";
 import { requireRole } from "@/lib/authorize";
 import { catalogGalleryPath } from "@/lib/catalog-gallery-path";
 import { prisma } from "@/lib/prisma";
@@ -37,6 +38,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
         </div>
         {Number(product.cashbackPercentage) > 0 && <p>مكافآت <bdi>{product.cashbackPercentage}%</bdi></p>}
         <CatalogProductOrder key={product.id} productId={product.id} />
+        <CatalogProductShare key={`share:${product.id}`} productId={product.id} />
       </div>
     </div>
   </section>;
