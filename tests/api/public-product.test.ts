@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { testRequest } from "../helpers/test-request";
 
 const query = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/prisma", () => ({ prisma: { $queryRaw: query } }));
@@ -7,7 +8,6 @@ import { publicProduct } from "@/lib/public-product";
 import { publicProductMediaPath, publicProductPath } from "@/lib/public-product-path";
 
 const photo = "1d3303bc-6284-44c8-b44e-99a0499db120";
-const request = (path: string) => new Request(new URL(path, "https://<scrubbed-url-domain>"));
 const sql = (index: number) => query.mock.calls[index]?.[0].join("");
 beforeEach(() => query.mockReset());
 
@@ -27,13 +27,13 @@ describe("public product sharing", () => {
   });
   it("serves supported media without an account and scopes it to the active product", async () => {
     query.mockResolvedValueOnce([{ bytes: Uint8Array.of(1,2,3), mime: "image/png" }]).mockResolvedValueOnce([]);
-    const response = await GET(request(publicProductMediaPath("p1", "gallery", photo)));
+    const response = await GET(testRequest(publicProductMediaPath("p1", "gallery", photo)));
     expect(response.status).toBe(200);
     expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
     expect(sql(0)).toContain('p."isActive"');
     expect(query.mock.calls[0]?.slice(1)).toEqual(["p1", photo]);
-    expect((await GET(request(publicProductMediaPath("hidden", "cover")))).status).toBe(404);
-    expect((await GET(request(publicProductMediaPath("p1", "gallery", "invalid")))).status).toBe(404);
+    expect((await GET(testRequest(publicProductMediaPath("hidden", "cover")))).status).toBe(404);
+    expect((await GET(testRequest(publicProductMediaPath("p1", "gallery", "invalid")))).status).toBe(404);
     expect(query).toHaveBeenCalledTimes(2);
   });
 });

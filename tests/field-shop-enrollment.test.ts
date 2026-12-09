@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { testRequest } from "./helpers/test-request";
 const mocks = vi.hoisted(() => ({ agent: vi.fn(), role: vi.fn(), query: vi.fn(), write: vi.fn(), tx: vi.fn(), hash: vi.fn(), sms: vi.fn() }));
 vi.mock("@/lib/shop-field-agents", () => ({ currentFieldAgent: mocks.agent }));
 vi.mock("@/lib/authorize", () => ({ requireRole: mocks.role }));
@@ -47,7 +48,7 @@ describe("field shop workflow boundaries", () => {
  });
  it("does not query photos when access is denied", async () => {
   mocks.role.mockRejectedValue(new Error("denied"));
-  const response = await GET(new Request("https://<scrubbed-url-domain>"), { params: Promise.resolve({ id: "s1" }) });
+  const response = await GET(testRequest("/api/field-shop-photo/s1"), { params: Promise.resolve({ id: "s1" }) });
   expect(response.status).toBe(404);
   expect(mocks.query).not.toHaveBeenCalled();
  });

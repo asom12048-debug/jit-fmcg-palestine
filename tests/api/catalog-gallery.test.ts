@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { testRequest } from "../helpers/test-request";
 
 const mocks = vi.hoisted(() => ({ role: vi.fn(), query: vi.fn(), execute: vi.fn(), transaction: vi.fn(), refresh: vi.fn() }));
 vi.mock("@/lib/authorize", () => ({ requireRole: mocks.role }));
@@ -10,7 +11,7 @@ import { GET } from "@/app/api/catalog-gallery/[id]/route";
 const id = "1d3303bc-6284-44c8-b44e-99a0499db120";
 const png = Uint8Array.from(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0nQAAAAASUVORK5CYII=", "base64"));
 function upload(type = "image/png") { const form = new FormData(); form.set("imageFile", new File([png], "photo.png", { type })); return form; }
-const read = (key = id) => GET(new Request("https://<scrubbed-url-domain>"), { params: Promise.resolve({ id: key }) });
+const read = (key = id) => GET(testRequest(`/api/catalog-gallery/${key}`), { params: Promise.resolve({ id: key }) });
 
 beforeEach(() => {
   vi.resetAllMocks();

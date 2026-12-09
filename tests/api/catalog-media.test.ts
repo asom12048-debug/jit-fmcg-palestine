@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { testRequest } from "../helpers/test-request";
 
 const mocks = vi.hoisted(() => ({ role: vi.fn(), query: vi.fn(), execute: vi.fn(), product: vi.fn(), refresh: vi.fn() }));
 vi.mock("@/lib/authorize", () => ({ requireRole: mocks.role }));
@@ -9,7 +10,7 @@ import { saveBrandMerchandising, saveProductMerchandising } from "@/app/(admin)/
 
 const png = Uint8Array.from(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0nQAAAAASUVORK5CYII=", "base64"));
 const initial = { ok: false, message: "" };
-const request = () => new Request(new URL("/api/catalog-media?kind=product&key=p1", "https://<scrubbed-url-domain>"));
+const request = () => testRequest("/api/catalog-media", "kind=product&key=p1");
 function productForm() { const form = new FormData(); form.set("mode", "upload"); form.set("id", "p1"); form.set("description", "وصف الصنف"); return form; }
 
 beforeEach(() => {
