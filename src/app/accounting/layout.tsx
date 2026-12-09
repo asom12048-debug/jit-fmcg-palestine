@@ -6,6 +6,7 @@ import { HasadWorkspace } from "@/components/hasad-workspace";
 export default async function AccountingLayout({ children }: { children: React.ReactNode }) {
  const session = await requireRole(["ADMIN", "ACCOUNTANT"]);
  const links: React.ComponentProps<typeof HasadWorkspace>["links"] = [
+  { href: "/accounting/overview", label: "المتابعة اليومية", icon: "home" },
   { href: "/accounting", label: "المبيعات والتحصيل", icon: "chart" },
   { href: "/accounting/receivables", label: "ذمم الطلبات وتسجيل الدفعات", icon: "receipt" },
   { href: "/accounting/control", label: "أرصدة المحلات وسجل الدفعات", icon: "chart" },
