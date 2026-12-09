@@ -11,5 +11,8 @@ export default async function RetailerLayout({ children }: { children: React.Rea
     { href: "/retailer/orders", label: "طلباتي", icon: "truck" },
     { href: "/retailer/statements", label: "بيانات الطلب", icon: "receipt" },
     { href: "/retailer/rewards", label: "محفظة المكافآت", icon: "chart" },
+    { href: "/retailer/notifications", label: "الإشعارات", icon: "receipt" },
+    { href: "/retailer/favorites", label: "مفضّلة الحساب", icon: "box" },
+    { href: "/retailer/campaigns", label: "العروض المجدولة", icon: "chart" },
   ]}>{children}</HasadWorkspace>;
 }
