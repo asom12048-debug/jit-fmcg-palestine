@@ -4,6 +4,7 @@ import Credentials from "next-auth/providers/credentials";
 import { compare } from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { normalizeRetailerPhone } from "@/lib/retailer-phone";
 import { authConfig } from "@/auth.config";
 
 function credentialVersion(storedBcrypt: string) {
@@ -12,7 +13,8 @@ function credentialVersion(storedBcrypt: string) {
   return createHmac("sha256", secret).update("hasad:credential-version:v1\0").update(storedBcrypt).digest("hex");
 }
 
-const credentialsSchema = z.object({ email: z.string().email(), password: z.string().min(6) });
+const email = z.string().email();
+const credentialsSchema = z.object({ email: z.string().trim().min(1).max(254), password: z.string().min(6).max(1024) });
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
   callbacks: {
@@ -33,8 +35,19 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   },
   providers: [Credentials({ credentials: { email: {}, password: {} }, async authorize(raw) {
     const parsed = credentialsSchema.safeParse(raw); if (!parsed.success) return null;
-    const user = await prisma.user.findUnique({ where: { email: parsed.data.email.toLowerCase() } });
+    const identifier = parsed.data.email.toLowerCase();
+    const phone = normalizeRetailerPhone(identifier);
+    const select = { id: true, name: true, email: true, passwordHash: true, role: true } as const;
+    let user;
+    if (phone) {
+      const [account] = await prisma.$queryRaw<{ userId: string }[]>`SELECT "userId" FROM "RetailerPhoneAccount" WHERE "phone" = ${phone}`;
+      user = account ? await prisma.user.findUnique({ where: { id: account.userId }, select }) : null;
+      if (user?.role !== "RETAILER") return null;
+    } else {
+      if (!email.safeParse(identifier).success || identifier.endsWith("@retailer.invalid")) return null;
+      user = await prisma.user.findUnique({ where: { email: identifier }, select });
+    }
     if (!user || !(await compare(parsed.data.password, user.passwordHash))) return null;
-    return { id: user.id, name: user.name, email: user.email, role: user.role, credentialVersion: credentialVersion(user.passwordHash) };
+    return { id: user.id, name: user.name, email: phone ? undefined : user.email, role: user.role, credentialVersion: credentialVersion(user.passwordHash) };
   } })]
 });

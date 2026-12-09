@@ -11,6 +11,9 @@ const nextConfig: NextConfig = {
         ...securityHeaders,
         { key: "Content-Security-Policy", value: contentSecurityPolicy },
       ],
+    }, {
+      source: "/register",
+      headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self), payment=(), usb=()" }],
     }];
   },
 };
