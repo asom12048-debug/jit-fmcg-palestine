@@ -1,13 +1,13 @@
 import { requireRole } from "@/lib/authorize";
 import { prisma } from "@/lib/prisma";
 
-type AssignedLocation = { orderId: string; latitude: number | null; longitude: number | null; registeredLatitude: number | null; registeredLongitude: number | null };
+type AssignedLocation = { orderId: string; latitude: number | null; longitude: number | null; registeredLatitude: number | null; registeredLongitude: number | null; phone: string | null };
 
 export async function loadDriverOrderGps(shiftId: string) {
  const session = await requireRole(["DRIVER"]);
  return prisma.$queryRaw<AssignedLocation[]>`
   SELECT o."id" AS "orderId", d."latitude"::double precision, d."longitude"::double precision,
-   p."latitude"::double precision AS "registeredLatitude", p."longitude"::double precision AS "registeredLongitude"
+   p."latitude"::double precision AS "registeredLatitude", p."longitude"::double precision AS "registeredLongitude", p."phone"
   FROM "Order" o
   JOIN "DriverShift" sh ON sh."id" = o."shiftId"
   JOIN "RetailerStore" store ON store."id" = o."retailerId"
