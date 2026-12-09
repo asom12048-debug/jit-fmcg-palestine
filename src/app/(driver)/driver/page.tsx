@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Deliver } from "@/components/driver-actions";
 import { DriverDeposit } from "@/components/driver-deposit";
-import { DriverMapPreview } from "@/components/driver-map-preview";
+import { DriverStopTools } from "@/components/driver-stop-tools";
 import { requireRole } from "@/lib/authorize";
 import { loadDriverOrderGps } from "@/lib/driver-order-gps";
 import { driverStopLinks } from "@/lib/driver-stop-links";
@@ -34,14 +34,12 @@ export default async function DriverPage({ searchParams }: { searchParams: Promi
    {!visible.length ? <div className="empty-state">{ready.length ? "ما في طلبات جاهزة مطابقة للبحث." : "ما في طلبات جاهزة للتسليم في هذه الوردية."}</div> : <div className="driver-ready-list">{visible.map(order => {
     const point = assigned.get(order.id);
     if (!point) return null;
-    const { directions, dial, preview } = driverStopLinks(point, { latitude: point.registeredLatitude, longitude: point.registeredLongitude }, point.phone);
+    const links = driverStopLinks(point, { latitude: point.registeredLatitude, longitude: point.registeredLongitude }, point.phone);
     const shop = order.retailer.shopName;
     return <article key={order.id} className="card driver-ready-card">
      <header className="driver-ready-heading"><div><h3>{shop}</h3><small>رقم الطلب: <bdi>{order.id}</bdi></small></div><span className="badge badge-info">جاهز للتسليم</span></header>
      <dl className="driver-ready-meta"><div><dt>عنوان المحل</dt><dd>{[order.retailer.city, order.retailer.zone, order.retailer.address].filter(Boolean).join("، ") || "غير مسجّل"}</dd></div><div><dt>المبلغ المطلوب</dt><dd><bdi>{nis(order.finalPayableCod)}</bdi></dd></div></dl>
-     <div className="driver-ready-actions">{dial ? <a className="btn btn-secondary" href={dial} aria-label={`اتصل بالعميل: ${shop}`}>اتصل بالعميل</a> : <span className="driver-ready-note">رقم اتصال غير متاح</span>}{directions ? <a className="btn btn-secondary" href={directions.href} target="_blank" rel="noopener noreferrer" aria-label={`افتح اتجاهات التوصيل إلى ${shop}`}>افتح الاتجاهات</a> : <span className="driver-ready-note">موقع GPS غير متاح. راجع العنوان أو اتصل بالعميل.</span>}</div>
-     {directions && <p className="driver-ready-note">{directions.source === "registration" ? "موقع تسجيل المحل" : "الموقع المحفوظ مع الطلب"}</p>}
-     {preview && <DriverMapPreview src={preview} shop={shop}/>}
+     <DriverStopTools shop={shop} links={links}/>
      <div className="driver-confirm-panel"><Deliver orderId={order.id} amount={order.finalPayableCod.toString()}/></div>
     </article>;
    })}</div>}

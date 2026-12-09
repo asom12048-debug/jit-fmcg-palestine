@@ -8,12 +8,13 @@ export function customerDialLink(phone: string | null | undefined) {
 export function driverStopLinks(snapshot: Coordinates, registration: Coordinates, phone: string | null) {
  const directions = deliveryDirections(snapshot, registration);
  const dial = customerDialLink(phone);
- if (!directions) return { directions, dial, preview: null };
+ if (!directions) return { directions, dial, preview: null, googleMaps: null, gpsStatus: "missing" as const };
  const point = directions.source === "order" ? snapshot : registration;
  const latitude = point.latitude!, longitude = point.longitude!;
- // Web Mercator maps cannot display the polar caps. Keep navigation available there.
- if (Math.abs(latitude) >= 85.05) return { directions, dial, preview: null };
+ const googleMaps = `https://<scrubbed-url-domain>/maps/search/?$%7Bnew URLSearchParams({ api: "1", query: `${latitude},${longitude}` })}`;
+ const links = { directions, dial, googleMaps, gpsStatus: directions.source };
+ if (Math.abs(latitude) >= 85.05) return { ...links, preview: null };
  const bbox = [Math.max(-180, longitude - 0.004), Math.max(-85.05, latitude - 0.003), Math.min(180, longitude + 0.004), Math.min(85.05, latitude + 0.003)].join(",");
  const query = new URLSearchParams({ bbox, layer: "mapnik", marker: `${latitude},${longitude}` });
- return { directions, dial, preview: `https://<scrubbed-url-domain>/export/embed.html?$%7Bquery%7D%60 };
+ return { ...links, preview: `https://<scrubbed-url-domain>/export/embed.html?$%7Bquery%7D%60 };
 }
