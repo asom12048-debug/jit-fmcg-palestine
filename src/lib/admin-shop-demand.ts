@@ -4,12 +4,13 @@ import type { ShopDashboardParams } from "@/lib/field-shop-dashboard";
 
 export const DEMAND_PAGE_SIZE = 25;
 export const DEMAND_EXPORT_LIMIT = 5000;
+const deliveredStatuses = ["DELIVERED_PAID", "DELIVERED_CREDIT"] as const;
 export function demandFilters(params: ShopDashboardParams) {
  const text = (value: string | string[] | undefined, max: number) => typeof value === "string" ? value.trim().slice(0, max) : "";
  const page = text(params.page, 8);
  return { least: params.sort === "least", page: /^\d{1,6}$/.test(page) ? Math.max(1, Number(page)) : 1, category: text(params.category, 160), q: text(params.q, 120), agent: text(params.agent, 160) };
 }
-type ShopDemand = { id: string; name: string; category: string; orders: bigint };
+type ShopDemand = { id: string; name: string; category: string; orders: bigint; totalSales: string };
 type ProductDemand = { id: string; name: string; category: string; sku: string; unitSize: string; units: bigint; orders: bigint };
 
 export async function loadShopDemand(params: ShopDashboardParams, mode: "page" | "export" = "page") {
@@ -21,7 +22,8 @@ export async function loadShopDemand(params: ShopDashboardParams, mode: "page" |
   mode === "export" ? [] : prisma.$queryRaw<{ id: string; name: string }[]>`SELECT u."id", u."name" FROM "ShopFieldAgent" a JOIN "User" u ON u."id" = a."userId" ORDER BY u."name", u."id"`,
   prisma.$queryRaw<ShopDemand[]>`
    WITH demand AS (
-    SELECT s."id", s."shopName" AS name, u."name" AS category, COUNT(o."id") AS orders
+    SELECT s."id", s."shopName" AS name, u."name" AS category, COUNT(o."id") AS orders,
+     COALESCE(SUM(o."finalPayableCod") FILTER (WHERE o."status" IN ('DELIVERED_PAID', 'DELIVERED_CREDIT')), 0.00)::text AS "totalSales"
     FROM "ShopFieldEnrollment" e JOIN "RetailerStore" s ON s."id" = e."storeId" JOIN "User" u ON u."id" = e."agentId"
     LEFT JOIN "Order" o ON o."retailerId" = s."id" AND o."status" <> 'POSTPONED_CLOSED'
     WHERE (${filters.agent} = '' OR e."agentId" = ${filters.agent}) AND strpos(lower(s."shopName"), lower(${filters.q})) > 0
@@ -63,9 +65,10 @@ export async function loadAdminShopProfile(id: string, page: number) {
   FROM "ShopFieldEnrollment" e JOIN "RetailerStore" s ON s."id" = e."storeId" JOIN "User" u ON u."id" = s."ownerId"
   JOIN "User" a ON a."id" = e."agentId" LEFT JOIN "RetailerPhoneAccount" p ON p."userId" = u."id" WHERE s."id" = ${id}`;
  if (!shop) return null;
- const [orders, total] = await Promise.all([
+ const [orders, total, sales] = await Promise.all([
   prisma.order.findMany({ where: { retailerId: id }, select: { id: true, status: true, createdAt: true, finalPayableCod: true }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: DEMAND_PAGE_SIZE + 1, skip: (page - 1) * DEMAND_PAGE_SIZE }),
   prisma.order.count({ where: { retailerId: id } }),
+  prisma.order.aggregate({ where: { retailerId: id, status: { in: [...deliveredStatuses] } }, _sum: { finalPayableCod: true } }),
  ]);
- return { shop, orders: orders.slice(0, DEMAND_PAGE_SIZE), total, hasNext: orders.length > DEMAND_PAGE_SIZE };
+ return { shop, orders: orders.slice(0, DEMAND_PAGE_SIZE), total, totalSales: sales._sum.finalPayableCod?.toFixed(2) ?? "0.00", hasNext: orders.length > DEMAND_PAGE_SIZE };
 }

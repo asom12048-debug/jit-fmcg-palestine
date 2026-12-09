@@ -14,8 +14,8 @@ export async function GET(request: Request) {
  try {
   const report = kind === "shop" ? await loadShopDemand(filters, "export") : await loadProductDemand(filters, "export");
   if (report.hasNext) return error(`أكثر من ${DEMAND_EXPORT_LIMIT} نتيجة مطابقة. ضيّق البحث أو الفلاتر ثم أعد التصدير.`, 422);
-  const columns = kind === "shop" ? ["المحل", "المندوب", "عدد الطلبات"] : ["الصنف", "الرمز", "الفئة", "حجم الوحدة", "الوحدات المطلوبة", "عدد الطلبات"];
-  const rows = report.rows.map(row => "sku" in row ? [row.name, row.sku, row.category, row.unitSize, row.units.toString(), row.orders.toString()] : [row.name, row.category, row.orders.toString()]);
+  const columns = kind === "shop" ? ["المحل", "المندوب", "عدد الطلبات", "إجمالي المبيعات (شيكل)"] : ["الصنف", "الرمز", "الفئة", "حجم الوحدة", "الوحدات المطلوبة", "عدد الطلبات"];
+  const rows = report.rows.map(row => "sku" in row ? [row.name, row.sku, row.category, row.unitSize, row.units.toString(), row.orders.toString()] : [row.name, row.category, row.orders.toString(), row.totalSales]);
   const body = "\uFEFF" + [columns, ...rows].map(row => row.map(csvCell).join(",")).join("\r\n") + "\r\n";
   return new Response(body, { headers: { ...headers, "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${kind}-demand.csv"` } });
  } catch (cause) {
