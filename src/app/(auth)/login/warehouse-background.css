@@ -1,0 +1,8 @@
+.hasad-login-artwork { display: contents; }
+.hasad-login-artwork .hasad-login .hasad-login-intro {
+  background-color: #123c2a;
+  background-image: linear-gradient(105deg, rgba(10, 43, 29, .91), rgba(10, 43, 29, .58)), var(--hasad-warehouse-art);
+  background-position: center;
+  background-size: cover;
+  color: #fff;
+}

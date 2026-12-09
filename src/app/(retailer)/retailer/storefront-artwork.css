@@ -1,0 +1,19 @@
+.hasad-storefront-artwork { display: contents; }
+.hasad-storefront-artwork .hasad-hero .hasad-offer-emblem {
+  background-color: #c9dcc4;
+  background-image: var(--hasad-grocery-art);
+  background-size: cover;
+  background-position: center;
+  border-radius: 1rem;
+}
+.hasad-storefront-artwork .hasad-hero .hasad-offer-emblem span { color: #113d29; background: #eff8ed; padding: .25em .45em; border-radius: .4em; }
+.hasad-storefront-artwork .hasad-catalog > .section-header::before {
+  content: "";
+  display: block;
+  flex: 0 0 100%;
+  inline-size: 100%;
+  block-size: clamp(6rem, 17vw, 10rem);
+  border-radius: .9rem;
+  background: #e1ebd9 var(--hasad-grocery-art) center 56% / cover no-repeat;
+}
+.hasad-storefront-artwork .hasad-catalog > .section-header { flex-wrap: wrap; }
