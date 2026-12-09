@@ -8,9 +8,9 @@ import { prisma } from "@/lib/prisma";
 
 const image = z.string().trim().max(2048);
 const productFields = z.object({ id: z.string().min(1).max(160), description: z.string().trim().max(1000), imageUrl: image });
-const brandFields = z.object({ brand: z.string().trim().min(1).max(100), imageUrl: image });
+const brandFields = z.object({ brand: z.string().min(1).max(100), imageUrl: image });
 function refresh() {
-  for (const path of ["/admin/products/merchandising", "/retailer/catalog"]) revalidatePath(path);
+  for (const path of ["/admin/products/merchandising", "/retailer", "/retailer/catalog"]) revalidatePath(path);
 }
 
 export async function saveProductMerchandising(_state: string, form: FormData): Promise<string> {
