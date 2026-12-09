@@ -5,7 +5,11 @@ vi.mock("@/lib/prisma", () => ({ prisma: { $queryRaw: mocks.sql } }));
 import { HttpError } from "@/lib/authorize";
 import { loadAccountingAudit } from "../src/lib/accounting-audit";
 import { GET } from "../src/app/api/accountant/audit-export/route";
-const request = (query = "") => new Request(`https://<scrubbed-url-domain>/api/accountant/audit-export?$%7Bquery%7D%60);
+const request = (query = "") => {
+ const url = new URL("/api/accountant/audit-export", "https://<scrubbed-url-domain>");
+ url.search = query;
+ return new Request(url);
+};
 
 beforeEach(() => { vi.resetAllMocks(); mocks.sql.mockResolvedValue([]); });
 describe("accounting audit reads and exports", () => {

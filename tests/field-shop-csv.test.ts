@@ -7,7 +7,11 @@ import { GET } from "../src/app/api/field-shops/export/route";
 import { csvCell, fieldShopCsv } from "../src/lib/field-shop-csv";
 import { SHOP_EXPORT_LIMIT } from "../src/lib/field-shop-dashboard";
 
-const request = (query: string) => new Request(`https://<scrubbed-url-domain>/api/field-shops/export?$%7Bquery%7D%60);
+const request = (query: string) => {
+ const url = new URL("/api/field-shops/export", "https://<scrubbed-url-domain>");
+ url.search = query;
+ return new Request(url);
+};
 const shop = { storeId: "s1", shopName: 'محل "الحي"', agentName: "مندوب", city: "مدينة", zone: "حي", address: null, latitude: 31.9, longitude: -35.2, createdAt: new Date("2026-01-01T00:00:00Z"), activatedAt: null };
 beforeEach(() => { vi.resetAllMocks(); mocks.role.mockResolvedValue({}); mocks.query.mockResolvedValue([shop]); });
 describe("field shop CSV export", () => {

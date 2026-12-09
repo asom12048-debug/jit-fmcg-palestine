@@ -6,7 +6,11 @@ import { HttpError } from "@/lib/authorize";
 import { DEMAND_EXPORT_LIMIT } from "../src/lib/admin-shop-demand";
 import { GET } from "../src/app/api/admin/demand-export/route";
 
-const request = (query: string) => new Request(`https://<scrubbed-url-domain>/api/admin/demand-export?$%7Bquery%7D%60);
+const request = (query: string) => {
+ const url = new URL("/api/admin/demand-export", "https://<scrubbed-url-domain>");
+ url.search = query;
+ return new Request(url);
+};
 const shop = { id: "s", name: "محل تجريبي", category: "مندوب", orders: 3n, totalSales: "123.40" };
 beforeEach(() => { vi.resetAllMocks(); mocks.role.mockResolvedValue({}); mocks.sql.mockResolvedValue([]); });
 

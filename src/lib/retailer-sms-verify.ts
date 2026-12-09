@@ -8,7 +8,8 @@ export function retailerSmsReady(purpose: Purpose) { return credentials(purpose)
 async function call(purpose: Purpose, resource: "Verifications" | "VerificationCheck", fields: Record<string, string>) {
   const config = credentials(purpose);
   if (!config) return null;
-  const response = await fetch(`https://<scrubbed-url-domain>/v2/Services/$%7Bconfig.service%7D/$%7Bresource%7D%60, { method: "POST", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(10_000), headers: { Authorization: config.authorization, "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(fields) });
+  const endpoint = new URL(`/v2/Services/${config.service}/${resource}`, "https://<scrubbed-url-domain>");
+  const response = await fetch(endpoint.href, { method: "POST", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(10_000), headers: { Authorization: config.authorization, "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(fields) });
   if (!response.ok) return null;
   return await response.json() as { sid?: string; status?: string; to?: string };
 }
