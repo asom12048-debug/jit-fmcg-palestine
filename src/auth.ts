@@ -37,17 +37,22 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     const parsed = credentialsSchema.safeParse(raw); if (!parsed.success) return null;
     const identifier = parsed.data.email.toLowerCase();
     const phone = normalizeRetailerPhone(identifier);
+    const alias = /^shop-[a-f0-9-]{36}@retailer\.invalid$/.test(identifier);
     const select = { id: true, name: true, email: true, passwordHash: true, role: true } as const;
     let user;
     if (phone) {
       const [account] = await prisma.$queryRaw<{ userId: string }[]>`SELECT "userId" FROM "RetailerPhoneAccount" WHERE "phone" = ${phone}`;
       user = account ? await prisma.user.findUnique({ where: { id: account.userId }, select }) : null;
       if (user?.role !== "RETAILER") return null;
+    } else if (alias) {
+      const [account] = await prisma.$queryRaw<{ id: string }[]>`SELECT u."id" FROM "User" u JOIN "RetailerStore" s ON s."ownerId" = u."id" JOIN "ShopFieldEnrollment" e ON e."storeId" = s."id" WHERE u."email" = ${identifier} AND u."role" = 'RETAILER' AND e."activatedAt" IS NOT NULL`;
+      user = account ? await prisma.user.findUnique({ where: { id: account.id }, select }) : null;
+      if (user?.role !== "RETAILER") return null;
     } else {
       if (!email.safeParse(identifier).success || identifier.endsWith("@retailer.invalid")) return null;
       user = await prisma.user.findUnique({ where: { email: identifier }, select });
     }
     if (!user || !(await compare(parsed.data.password, user.passwordHash))) return null;
-    return { id: user.id, name: user.name, email: phone ? undefined : user.email, role: user.role, credentialVersion: credentialVersion(user.passwordHash) };
+    return { id: user.id, name: user.name, email: phone || alias ? undefined : user.email, role: user.role, credentialVersion: credentialVersion(user.passwordHash) };
   } })]
 });
