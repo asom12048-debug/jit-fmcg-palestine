@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { cartUnitCount, MAX_CART_QUANTITY, parseCart, serializeCart, setCartQuantity, type CartState } from "@/lib/cart";
 import { catalogChoices, catalogMatches } from "@/lib/catalog-facets";
+import { catalogProductPath } from "@/lib/catalog-product-path";
 import { changeCatalogFavorite } from "@/lib/hasad-catalog-favorite-action";
 import { CatalogImage } from "./catalog-product-media";
 import { CatalogGalleryView } from "./catalog-gallery-view";
@@ -58,12 +59,14 @@ export function WholesaleCatalog({ products, title, initialId, favoriteIds }: { 
         const favorite = favorites.has(p.id);
         const base = Number(p.wholesalePrice), current = Number(p.netPrice);
         const discounted = Number(p.discountPercentage) > 0;
+        const detailPath = catalogProductPath(p.id);
         return <article className="product-card" key={p.id}>
           <div className="product-visual"><button type="button" className="hasad-favorite" aria-pressed={favorite} aria-label={`المفضلة: ${p.name}`} disabled={favoritePending} onClick={() => toggleFavorite(p)}>{favorite ? "♥" : "♡"}</button><span>{p.brand || p.category}</span>{discounted && <span className="badge badge-success">خصم {p.discountPercentage}%</span>}</div>
           <CatalogGalleryView name={p.name} photos={[...(p.imageUrl ? [p.imageUrl] : []), ...(p.galleryUrls ?? [])]} />
-          <div className="product-copy"><h3>{p.name}</h3><p>{p.unitSize} · <bdi>{p.sku}</bdi></p>{p.brandImageUrl && <CatalogImage key={p.brandImageUrl} src={p.brandImageUrl} alt="" width={64} height={32} />}{p.description && <p style={{ overflowWrap: "anywhere" }}>{p.description}</p>}
+          <div className="product-copy"><h3><Link href={detailPath} prefetch={false}>{p.name}</Link></h3><p>{p.unitSize} · <bdi>{p.sku}</bdi></p>{p.brandImageUrl && <CatalogImage key={p.brandImageUrl} src={p.brandImageUrl} alt="" width={64} height={32} />}{p.description && <p style={{ overflowWrap: "anywhere" }}>{p.description}</p>}
             {discounted && Number.isFinite(base) && base > current && <p>قبل الخصم: <del><bdi>{money.format(base)}</bdi></del></p>}
             <strong><bdi>{money.format(current)}</bdi></strong>{Number(p.cashbackPercentage) > 0 && <p>مكافآت {p.cashbackPercentage}%</p>}</div>
+          <Link className="btn btn-secondary" href={detailPath} prefetch={false} aria-label={`تفاصيل الصنف: ${p.name}`}>تفاصيل الصنف</Link>
           {qty ? <div className="quantity-control" aria-label={`كمية ${p.name}`}><button type="button" onClick={() => change(p,-1)} aria-label={`إنقاص كمية ${p.name}`}>−</button><output>{qty}</output><button type="button" disabled={qty >= MAX_CART_QUANTITY} onClick={() => change(p,1)} aria-label={`زيادة كمية ${p.name}`}>+</button></div> : <button className="btn btn-primary" type="button" onClick={() => change(p,1)}>أضف للسلة</button>}
         </article>;
       })}</div>{!rows.length && <p>ما في أصناف مطابقة. غيّر البحث أو الفلاتر.</p>}</div></div>
