@@ -1,0 +1,35 @@
+.hasad-rewards-overview {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-block: 1rem;
+  padding: clamp(.75rem, 3vw, 1.25rem);
+  border: 1px solid #dfeae2;
+  border-radius: 1rem;
+  background: #f4f9f5;
+  color: #183b2c;
+}
+.hasad-rewards-overview > div:last-child { flex: 1 1 13rem; min-inline-size: 0; }
+.hasad-rewards-overview h3, .hasad-rewards-overview p { margin: 0; }
+.hasad-rewards-overview p + p { margin-block-start: .35rem; }
+.hasad-rewards-dial {
+  inline-size: clamp(5rem, 22vw, 7rem);
+  aspect-ratio: 1;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background-color: #e1ece5;
+  color: #145b3d;
+}
+.hasad-rewards-dial span {
+  display: grid;
+  place-items: center;
+  inline-size: 79%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fff;
+  font-weight: 800;
+  font-size: clamp(1rem, 4vw, 1.5rem);
+}
