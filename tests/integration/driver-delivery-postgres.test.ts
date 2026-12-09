@@ -3,7 +3,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
 
 const auth = vi.hoisted(() => ({ userId: "" }));
-vi.mock("@/lib/authorize", async importOriginal => ({ ...await importOriginal<typeof import("@/lib/authorize")>(), requireRole: async () => ({ user: { id: auth.userId, role: "DRIVER" } }) }));
+vi.mock("@/auth", () => ({ auth: async () => ({ user: { id: auth.userId, role: "DRIVER" } }) }));
 vi.mock("@/lib/security-audit", () => ({ securityAudit: vi.fn() }));
 vi.mock("@/lib/prisma", () => ({ get prisma() { return db; } }));
 import { POST } from "../../src/app/api/driver/confirm-delivery/route";
@@ -28,7 +28,7 @@ describeDb("assigned order delivery through the real API and PostgreSQL", () => 
      try {
       const order = await db.order.create({ data: { retailerId: store.id, shiftId: shift.id, status: "LOADED_ON_VEHICLE", subtotalAmount: "125.50", totalDiscountSaved: 0, totalCashbackEarned: "1.25", redeemedCashback: 0, finalPayableCod: "125.50" } });
       const idempotencyKey = crypto.randomUUID();
-      const confirm = (cashCollected: number) => POST(new Request("http://<scrubbed-url-domain>/api/driver/confirm-delivery", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ orderId: order.id, cashCollected, idempotencyKey }) }));
+      const confirm = (cashCollected: number) => POST(new Request(new URL("/api/driver/confirm-delivery", new URL("http:localhost")), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ orderId: order.id, cashCollected, idempotencyKey }) }));
       auth.userId = `unassigned-${tag}`;
       expect(await loadDriverOrderGps(shift.id)).toEqual([]);
       expect((await confirm(125.5)).status).toBe(404);
