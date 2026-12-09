@@ -11,7 +11,7 @@ import { HasadWorkspace } from "@/components/hasad-workspace";
 type WorkspaceLinks = React.ComponentProps<typeof HasadWorkspace>["links"];
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const session = await requireRole(["ADMIN", "ACCOUNTANT"]);
-  const adminLinks: WorkspaceLinks = session.user.role === "ADMIN" ? [{ href: "/admin/campaigns", label: "الحملات المجدولة", icon: "chart" }, { href: "/admin/retailer-locations", label: "مواقع المحلات", icon: "truck" }] : [];
+  const adminLinks: WorkspaceLinks = session.user.role === "ADMIN" ? [{ href: "/admin/campaigns", label: "الحملات المجدولة", icon: "chart" }, { href: "/admin/retailer-locations", label: "مواقع المحلات", icon: "truck" }, { href: "/admin/shop-enrollment", label: "تسجيل المحلات والبونص", icon: "receipt" }] : [];
   return <HasadWorkspace title={session.user.role === "ADMIN" ? "مركز التحكم" : "مساحة المحاسب"} brand="حصاد | الإدارة" links={[
     { href: "/admin", label: "لوحة المؤشرات", icon: "home" },
     { href: "/admin/products", label: "الأصناف والعروض", icon: "box" },
