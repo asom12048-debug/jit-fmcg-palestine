@@ -15,22 +15,25 @@ type PaymentInput = z.infer<typeof receivablePaymentInput>;
 type Receivable = { id: string; shop: string; deliveredAt: Date | null; original: string; paid: string; remaining: string; eligible: boolean };
 type Payment = { id: string; amount: string; method: PaymentInput["method"]; reference: string; actor: string; createdAt: Date };
 
-export async function listReceivables(search: unknown, state: unknown, index: unknown) {
+export async function listReceivables(search: unknown, state: unknown, index: unknown, storeFilter?: unknown) {
  await requireRole([...roles]);
  const q = typeof search === "string" ? search.trim().slice(0, 100) : "";
+ const store = typeof storeFilter === "string" && storeFilter.length <= 128 ? storeFilter.trim() : "";
  const status = state === "paid" || state === "review" ? state : "open";
  const page = financePage(index);
  return prisma.$transaction(async tx => {
-  const [totals] = await tx.$queryRaw<{ remaining: string; paid: string }[]>`
+  const [totals] = await tx.$queryRaw<{ remaining: string; paid: string; review: bigint }[]>`
    SELECT COALESCE(SUM(remaining) FILTER (WHERE eligible), 0)::text AS remaining,
-          COALESCE(SUM(paid), 0)::text AS paid FROM "AccountingReceivable"`;
+          COALESCE(SUM(paid), 0)::text AS paid, COUNT(*) FILTER (WHERE NOT eligible) AS review
+   FROM "AccountingReceivable" WHERE (${store} = '' OR "retailerId" = ${store})`;
   const rows = await tx.$queryRaw<Receivable[]>`
    SELECT "id", shop, "deliveredAt", original::text, paid::text, remaining::text, eligible
    FROM "AccountingReceivable"
-   WHERE strpos(lower(concat_ws(' ', shop, "id")), lower(${q})) > 0
+   WHERE (${store} = '' OR "retailerId" = ${store})
+     AND strpos(lower(concat_ws(' ', shop, "id")), lower(${q})) > 0
      AND CASE ${status} WHEN 'review' THEN NOT eligible WHEN 'paid' THEN eligible AND remaining = 0 ELSE eligible AND remaining > 0 END
    ORDER BY "deliveredAt" DESC NULLS LAST, "id" DESC LIMIT ${TAKE + 1}::int OFFSET ${(page - 1) * TAKE}::int`;
-  return { rows: rows.slice(0, TAKE), hasNext: rows.length > TAKE, totals, q, status, page };
+  return { rows: rows.slice(0, TAKE), hasNext: rows.length > TAKE, totals, q, status, page, store };
  }, { isolationLevel: "RepeatableRead" });
 }
 
