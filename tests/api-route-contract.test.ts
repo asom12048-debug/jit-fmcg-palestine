@@ -22,7 +22,8 @@ describe("API route response contract", () => {
       const isHealthResponse = path.endsWith("api/health/route.ts");
       const usesUnifiedSuccess = source.includes("apiSuccess(");
       const usesRequestId = source.includes("requestId(") || source.toLowerCase().includes("x-request-id");
-      expect(usesUnifiedSuccess || usesRequestId || isFileResponse || isHealthResponse).toBe(true);
+      const usesTrackedImage = source.includes('from "@/lib/image-response"') && /\bimageResponse\(request,/.test(source) && /\bmissingImage\(request\)/.test(source);
+      expect(usesUnifiedSuccess || usesRequestId || usesTrackedImage || isFileResponse || isHealthResponse).toBe(true);
       if (source.includes("apiError(")) expect(source).not.toMatch(/apiError\((error|e)\)\s*[;}]/);
     });
   }
