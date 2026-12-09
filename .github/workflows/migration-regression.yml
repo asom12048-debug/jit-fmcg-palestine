@@ -43,14 +43,7 @@ jobs:
         env:
           DATABASE_URL: postgresql://postgres:local-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/jit_migrations_test
         run: node scripts/test-migrations-postgres.mjs
-      - name: Compare migrated database with Prisma
+      - name: Reject Prisma schema drift after applying migrations
         env:
           DATABASE_URL: postgresql://postgres:local-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/jit_migrations_test
-        run: |
-          status=0
-          npx --no-install prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code || status=$?
-          if [ "$status" -eq 2 ]; then
-            echo '::warning::Prisma schema differences found; see the diff above.'
-          else
-            exit "$status"
-          fi
+        run: npx --no-install prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
