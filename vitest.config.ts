@@ -1,9 +1,12 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 import tsconfigPaths from "vite-tsconfig-paths";
 import { coverageDirectories, sharedCoverage } from "./coverage.config.mjs";
 
 export default defineConfig({
   plugins: [tsconfigPaths()],
+  // Resolve source aliases for root-level imports such as middleware.ts, too.
+  resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   test: {
     environment: "node",
     globals: true,

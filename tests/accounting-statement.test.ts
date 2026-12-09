@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { testRequest } from "./helpers/test-request";
 const mocks = vi.hoisted(() => ({ role: vi.fn(), sql: vi.fn(), exec: vi.fn(), tx: vi.fn() }));
 vi.mock("@/lib/authorize", () => ({ requireRole: mocks.role, HttpError: class HttpError extends Error { constructor(public status: number, message: string) { super(message); } } }));
 vi.mock("@/lib/prisma", () => ({ prisma: { $transaction: mocks.tx } }));
 import { statementPeriod } from "../src/lib/accounting-statement";
 import { GET } from "../src/app/api/accountant/statement-export/route";
-const request = () => new Request("https://<scrubbed-url-domain>/api/accountant/statement-export?store=shop-a&from=2026-01-01&to=2026-01-31");
+const request = () => testRequest("/api/accountant/statement-export", "store=shop-a&from=2026-01-01&to=2026-01-31");
 const tx = { $queryRaw: mocks.sql, $executeRaw: mocks.exec };
 beforeEach(() => {
  vi.resetAllMocks();

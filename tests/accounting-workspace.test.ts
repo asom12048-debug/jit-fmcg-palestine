@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { testRequest } from "./helpers/test-request";
 const mocks = vi.hoisted(() => ({ role: vi.fn(), sql: vi.fn(), shift: vi.fn(), transaction: vi.fn() }));
 vi.mock("@/lib/authorize", () => ({ requireRole: mocks.role, HttpError: class HttpError extends Error { constructor(public status: number, message: string) { super(message); } } }));
 vi.mock("@/lib/prisma", () => ({ prisma: { $queryRaw: mocks.sql, $transaction: mocks.transaction } }));
 import { loadAccountingOverview, loadShiftMovements } from "../src/lib/accounting-workspace";
 import { GET } from "../src/app/api/accountant/shift-movements-export/route";
 const tx = { $queryRaw: mocks.sql, driverShift: { findUnique: mocks.shift } };
-const request = () => new Request("https://<scrubbed-url-domain>/api/accountant/shift-movements-export?shift=s&page=9");
+const request = () => testRequest("/api/accountant/shift-movements-export", "shift=s&page=9");
 beforeEach(() => {
  vi.resetAllMocks();
  mocks.role.mockResolvedValue({});

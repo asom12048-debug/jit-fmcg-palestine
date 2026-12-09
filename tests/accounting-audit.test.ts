@@ -1,15 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { testRequest } from "./helpers/test-request";
 const mocks = vi.hoisted(() => ({ role: vi.fn(), sql: vi.fn() }));
 vi.mock("@/lib/authorize", () => ({ requireRole: mocks.role, HttpError: class HttpError extends Error { constructor(public status: number, message: string, public details?: unknown) { super(message); } } }));
 vi.mock("@/lib/prisma", () => ({ prisma: { $queryRaw: mocks.sql } }));
 import { HttpError } from "@/lib/authorize";
 import { loadAccountingAudit } from "../src/lib/accounting-audit";
 import { GET } from "../src/app/api/accountant/audit-export/route";
-const request = (query = "") => {
- const url = new URL("/api/accountant/audit-export", "https://<scrubbed-url-domain>");
- url.search = query;
- return new Request(url);
-};
+const request = (query = "") => testRequest("/api/accountant/audit-export", query);
 
 beforeEach(() => { vi.resetAllMocks(); mocks.sql.mockResolvedValue([]); });
 describe("accounting audit reads and exports", () => {
