@@ -37,13 +37,15 @@ jobs:
           package-manager-cache: false
       - name: Detect duplicate migration prefixes and SQL
         run: node scripts/test-migrations-postgres.mjs --inventory-only
+      - name: Test the Prisma drift gate
+        run: node scripts/check-prisma-schema-drift.mjs --self-test
       - name: Install dependencies
         run: npm ci --prefer-offline --no-audit --no-fund
       - name: Replay migrations, reject duplicate columns and verify repeat deploy
         env:
           DATABASE_URL: postgresql://postgres:local-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/jit_migrations_test
         run: node scripts/test-migrations-postgres.mjs
-      - name: Reject Prisma schema drift after applying migrations
+      - name: Reject unexpected Prisma schema drift after applying migrations
         env:
           DATABASE_URL: postgresql://postgres:local-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/jit_migrations_test
-        run: npx --no-install prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+        run: node scripts/check-prisma-schema-drift.mjs
