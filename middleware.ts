@@ -3,7 +3,6 @@ import { NextResponse, type NextRequest } from "next/server";
 import { authConfig } from "@/auth.config";
 
 const { auth } = NextAuth(authConfig);
-const roleHome = (role?: string) => role === "DRIVER" ? "/driver" : role === "RETAILER" ? "/retailer" : "/admin";
 type AuthenticatedRequest = NextRequest & { auth: { user?: { role?: string } } | null };
 
 function apiAuthError(req: NextRequest, status: 401 | 403, code: "UNAUTHORIZED" | "FORBIDDEN") {
@@ -16,7 +15,6 @@ export default auth((req: AuthenticatedRequest) => {
   const path = req.nextUrl.pathname;
   const role = req.auth?.user?.role;
   const isApi = path.startsWith("/api/");
-  if (path === "/login") return req.auth ? NextResponse.redirect(new URL(roleHome(role), req.url)) : NextResponse.next();
   if (!req.auth) {
     if (isApi) return apiAuthError(req, 401, "UNAUTHORIZED");
     const url = new URL("/login", req.url);
@@ -33,4 +31,5 @@ export default auth((req: AuthenticatedRequest) => {
   return isApi ? apiAuthError(req, 403, "FORBIDDEN") : NextResponse.redirect(new URL("/unauthorized", req.url));
 });
 
-export const config = { matcher: ["/login", "/admin/:path*", "/driver/:path*", "/retailer/:path*", "/api/admin/:path*", "/api/driver/:path*", "/api/accountant/:path*", "/api/retailer/:path*", "/api/orders/:path*"] };
+// Public login must remain reachable even when the browser still has a revoked cookie.
+export const config = { matcher: ["/admin/:path*", "/driver/:path*", "/retailer/:path*", "/api/admin/:path*", "/api/driver/:path*", "/api/accountant/:path*", "/api/retailer/:path*", "/api/orders/:path*"] };
