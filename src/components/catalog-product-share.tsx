@@ -1,14 +1,15 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
-import { catalogProductPath } from "@/lib/catalog-product-path";
+import { publicProductPath } from "@/lib/public-product-path";
 
 export function CatalogProductShare({ productId }: { productId: string }) {
   const inputId = useId();
   const [origin, setOrigin] = useState("");
   const [status, setStatus] = useState("");
   useEffect(() => { setOrigin(window.location.origin); }, []);
-  const link = origin ? new URL(catalogProductPath(productId), origin).href : "";
+  const path = publicProductPath(productId);
+  const link = origin ? new URL(path, origin).href : "";
   async function copy() {
     if (!link) return;
     try { await navigator.clipboard.writeText(link); setStatus("تم نسخ رابط الصنف."); }
@@ -16,6 +17,7 @@ export function CatalogProductShare({ productId }: { productId: string }) {
   }
   return <details style={{ marginBlock: "1rem" }}>
     <summary style={{ cursor: "pointer" }}>مشاركة رابط الصنف</summary>
+    <p>الرابط العام يعرض صور الصنف ووصفه بدون تسجيل دخول.</p>
     <label htmlFor={inputId}>الرابط المباشر</label>
     <div className="catalog-detail-actions">
       <input id={inputId} type="url" dir="ltr" readOnly value={link} onFocus={event => event.currentTarget.select()} style={{ flex: "1 1 14rem", minInlineSize: 0 }} />
