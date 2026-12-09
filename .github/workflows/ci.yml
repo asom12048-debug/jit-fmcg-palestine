@@ -92,6 +92,7 @@ jobs:
       - name: PostgreSQL E2E browser test
         run: npm run test:e2e:db
       - name: Upload mobile screenshots
+        id: mobile-screenshots
         if: ${{ !cancelled() && hashFiles('test-results/**/mobile-screenshots/*.png') != '' }}
         uses: actions/upload-artifact@v7
         with:
@@ -99,6 +100,16 @@ jobs:
           path: test-results/**/mobile-screenshots/*.png
           if-no-files-found: error
           retention-days: 14
+      - name: Link mobile screenshots in the run summary
+        if: ${{ !cancelled() && steps.mobile-screenshots.outputs.artifact-url != '' }}
+        env:
+          SCREENSHOTS_URL: ${{ steps.mobile-screenshots.outputs.artifact-url }}
+        run: |
+          {
+            printf '## Hasad mobile UI screenshots\n\n'
+            printf '[Download the screenshots for this run](%s) (ZIP)\n\n' "$SCREENSHOTS_URL"
+            printf 'Captured by the PostgreSQL browser tests. A failed test may leave only the screenshots captured before the failure.\n'
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Upload Playwright report
         if: always() && hashFiles('playwright-report/**') != ''
         uses: actions/upload-artifact@v7
