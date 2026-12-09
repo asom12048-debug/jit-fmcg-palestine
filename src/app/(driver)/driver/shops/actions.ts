@@ -38,6 +38,7 @@ export async function enrollFieldShop(form: FormData) {
   const { name, shopName, city, zone, address, latitude, longitude } = profile.data;
   const email = `shop-${randomUUID()}@retailer.invalid`;
   const passwordHash = await hash(randomBytes(32).toString("hex"), 12);
+  const activationDigest = await hash(password, 12);
   await prisma.$transaction(async tx => {
    const [grant] = await tx.$queryRaw<{ userId: string }[]>`SELECT "userId" FROM "ShopFieldAgent" WHERE "userId" = ${agentId} AND "enabled" FOR UPDATE`;
    if (!grant) throw new Error("grant unavailable");
@@ -47,7 +48,7 @@ export async function enrollFieldShop(form: FormData) {
    const user = await tx.user.create({ data: { name, phone, email, passwordHash, role: "RETAILER", retailerStore: { create: { shopName, city, zone, address } } }, select: { id: true, retailerStore: { select: { id: true } } } });
    if (!user.retailerStore) throw new Error("store missing");
    await tx.$executeRaw`INSERT INTO "RetailerPhoneAccount" ("phone", "userId", "latitude", "longitude") VALUES (${phone}, ${user.id}, ${latitude}, ${longitude})`;
-   await tx.$executeRaw`INSERT INTO "ShopFieldEnrollment" ("storeId", "agentId", "photo", "mime", "activationDigest") VALUES (${user.retailerStore.id}, ${agentId}, ${bytes}, ${mime}, ${digest(password)})`;
+   await tx.$executeRaw`INSERT INTO "ShopFieldEnrollment" ("storeId", "agentId", "photo", "mime", "activationDigest") VALUES (${user.retailerStore.id}, ${agentId}, ${bytes}, ${mime}, ${activationDigest})`;
   });
   revalidatePath("/driver/shops");
   revalidatePath("/admin/shop-enrollment");
