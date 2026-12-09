@@ -11,6 +11,7 @@ export function deliveryDirections(snapshot?: Coordinates | null, registration?:
  const saved = validPair(snapshot);
  const point = saved ?? validPair(registration);
  if (!point) return null;
- const query = new URLSearchParams({ api: "1", destination: `${point.latitude},${point.longitude}`, travelmode: "driving", dir_action: "navigate" });
- return { href: `https://<scrubbed-url-domain>/maps/dir/?$%7Bquery%7D%60, source: saved ? "order" as const : "registration" as const };
+ const url = new URL("https://<scrubbed-url-domain>/maps/dir/");
+ url.search = new URLSearchParams({ api: "1", destination: `${point.latitude},${point.longitude}`, travelmode: "driving", dir_action: "navigate" }).toString();
+ return { href: url.href, source: saved ? "order" as const : "registration" as const };
 }
