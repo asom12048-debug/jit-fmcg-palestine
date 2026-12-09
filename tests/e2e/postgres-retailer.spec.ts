@@ -23,7 +23,10 @@ async function captureMobile(page: Page, info: TestInfo, name: string) {
     for (const width of [original.width, 320]) {
       await page.setViewportSize({ width, height: original.height });
       await page.evaluate(async () => { await document.fonts.ready; });
-      await info.attach(`${name}-${width}px`, { body: await page.screenshot({ fullPage: true, animations: "disabled", scale: "css" }), contentType: "image/png" });
+      const label = `${name}-${width}px`;
+      const path = info.outputPath("mobile-screenshots", `${label}.png`);
+      await page.screenshot({ path, fullPage: true, animations: "disabled", scale: "css" });
+      await info.attach(label, { path, contentType: "image/png" });
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect.soft(overflow, `${name}: horizontal page overflow at ${width}px`).toBeLessThanOrEqual(1);
     }
