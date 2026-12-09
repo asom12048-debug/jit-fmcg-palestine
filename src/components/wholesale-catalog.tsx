@@ -5,9 +5,10 @@ import { cartUnitCount, MAX_CART_QUANTITY, parseCart, serializeCart, setCartQuan
 import { catalogChoices, catalogMatches } from "@/lib/catalog-facets";
 import { changeCatalogFavorite } from "@/lib/hasad-catalog-favorite-action";
 import { CatalogImage } from "./catalog-product-media";
+import { CatalogGalleryView } from "./catalog-gallery-view";
 import "./hasad-catalog.css";
 
-type Product = { id: string; name: string; category: string; productType: string | null; brand: string | null; sku: string; unitSize: string; netPrice: string; wholesalePrice?: string; discountPercentage: string; cashbackPercentage: string; description?: string | null; imageUrl?: string | null; brandImageUrl?: string | null };
+type Product = { id: string; name: string; category: string; productType: string | null; brand: string | null; sku: string; unitSize: string; netPrice: string; wholesalePrice?: string; discountPercentage: string; cashbackPercentage: string; description?: string | null; imageUrl?: string | null; brandImageUrl?: string | null; galleryUrls?: string[] };
 const cartKey = "jit-retailer-cart";
 const money = new Intl.NumberFormat("ar-PS", { style: "currency", currency: "ILS" });
 export function WholesaleCatalog({ products, title, initialId, favoriteIds }: { products: Product[]; title: string; initialId?: string; favoriteIds: string[] }) {
@@ -59,7 +60,7 @@ export function WholesaleCatalog({ products, title, initialId, favoriteIds }: { 
         const discounted = Number(p.discountPercentage) > 0;
         return <article className="product-card" key={p.id}>
           <div className="product-visual"><button type="button" className="hasad-favorite" aria-pressed={favorite} aria-label={`المفضلة: ${p.name}`} disabled={favoritePending} onClick={() => toggleFavorite(p)}>{favorite ? "♥" : "♡"}</button><span>{p.brand || p.category}</span>{discounted && <span className="badge badge-success">خصم {p.discountPercentage}%</span>}</div>
-          {p.imageUrl && <CatalogImage key={p.imageUrl} src={p.imageUrl} alt={p.name} width={300} height={150} />}
+          <CatalogGalleryView name={p.name} photos={[...(p.imageUrl ? [p.imageUrl] : []), ...(p.galleryUrls ?? [])]} />
           <div className="product-copy"><h3>{p.name}</h3><p>{p.unitSize} · <bdi>{p.sku}</bdi></p>{p.brandImageUrl && <CatalogImage key={p.brandImageUrl} src={p.brandImageUrl} alt="" width={64} height={32} />}{p.description && <p style={{ overflowWrap: "anywhere" }}>{p.description}</p>}
             {discounted && Number.isFinite(base) && base > current && <p>قبل الخصم: <del><bdi>{money.format(base)}</bdi></del></p>}
             <strong><bdi>{money.format(current)}</bdi></strong>{Number(p.cashbackPercentage) > 0 && <p>مكافآت {p.cashbackPercentage}%</p>}</div>
