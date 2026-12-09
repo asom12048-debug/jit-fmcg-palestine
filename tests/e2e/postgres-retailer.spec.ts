@@ -57,9 +57,14 @@ test("Hasad mobile: real login, storefront, catalog, cart, wallet and statement"
   await captureMobile(page, info, "03-catalog");
   await add.click();
   await page.goto("/retailer/cart");
-  await expect(page.getByRole("region", { name: "أصناف سلة الطلب" })).toBeVisible();
+  const quantities = page.getByRole("region", { name: "الأصناف والكميات", exact: true });
+  const summary = page.getByRole("region", { name: "ملخّص الطلب", exact: true });
   const submit = page.getByRole("button", { name: "تأكيد الطلب", exact: true });
+  await expect(quantities).toBeVisible();
+  await expect(quantities.getByRole("listitem")).toHaveCount(1);
+  await expect(summary).toBeVisible();
   await expect(submit).toBeEnabled();
+  await expect(page.locator(".hasad-purchase").locator("#cart-quantities, #cart-summary, .hasad-cart-submit")).toHaveText(["الأصناف والكميات", "ملخّص الطلب", "تأكيد الطلب"]);
   await captureMobile(page, info, "04-cart");
   await submit.click();
   await expect(page.getByText("تم تأكيد الطلب.", { exact: true })).toBeVisible();
