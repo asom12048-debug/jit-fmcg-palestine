@@ -9,6 +9,7 @@ export default async function AccountingLayout({ children }: { children: React.R
   { href: "/accounting", label: "المبيعات والتحصيل", icon: "chart" },
   { href: "/accounting/receivables", label: "ذمم الطلبات وتسجيل الدفعات", icon: "receipt" },
   { href: "/accounting/control", label: "أرصدة المحلات وسجل الدفعات", icon: "chart" },
+  { href: "/accounting/statements", label: "كشوف حسابات المحلات", icon: "receipt" },
   { href: "/accounting/shifts", label: "تسوية الورديات", icon: "receipt" },
  ];
  if (session.user.role === "ADMIN") links.push({ href: "/admin", label: "مركز التحكم", icon: "home" });
