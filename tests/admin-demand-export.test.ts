@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { testRequest } from "./helpers/test-request";
 const mocks = vi.hoisted(() => ({ role: vi.fn(), sql: vi.fn() }));
 vi.mock("@/lib/authorize", () => ({ requireRole: mocks.role, HttpError: class HttpError extends Error { constructor(public status: number, message: string) { super(message); } } }));
 vi.mock("@/lib/prisma", () => ({ prisma: { $queryRaw: mocks.sql } }));
@@ -6,11 +7,7 @@ import { HttpError } from "@/lib/authorize";
 import { DEMAND_EXPORT_LIMIT } from "../src/lib/admin-shop-demand";
 import { GET } from "../src/app/api/admin/demand-export/route";
 
-const request = (query: string) => {
- const url = new URL("/api/admin/demand-export", "https://<scrubbed-url-domain>");
- url.search = query;
- return new Request(url);
-};
+const request = (query: string) => testRequest("/api/admin/demand-export", query);
 const shop = { id: "s", name: "محل تجريبي", category: "مندوب", orders: 3n, totalSales: "123.40" };
 beforeEach(() => { vi.resetAllMocks(); mocks.role.mockResolvedValue({}); mocks.sql.mockResolvedValue([]); });
 

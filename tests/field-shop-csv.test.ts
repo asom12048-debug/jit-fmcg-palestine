@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { testRequest } from "./helpers/test-request";
 const mocks = vi.hoisted(() => ({ role: vi.fn(), agent: vi.fn(), query: vi.fn() }));
 vi.mock("@/lib/authorize", () => ({ requireRole: mocks.role }));
 vi.mock("@/lib/shop-field-agents", () => ({ currentFieldAgent: mocks.agent }));
@@ -7,11 +8,7 @@ import { GET } from "../src/app/api/field-shops/export/route";
 import { csvCell, fieldShopCsv } from "../src/lib/field-shop-csv";
 import { SHOP_EXPORT_LIMIT } from "../src/lib/field-shop-dashboard";
 
-const request = (query: string) => {
- const url = new URL("/api/field-shops/export", "https://<scrubbed-url-domain>");
- url.search = query;
- return new Request(url);
-};
+const request = (query: string) => testRequest("/api/field-shops/export", query);
 const shop = { storeId: "s1", shopName: 'محل "الحي"', agentName: "مندوب", city: "مدينة", zone: "حي", address: null, latitude: 31.9, longitude: -35.2, createdAt: new Date("2026-01-01T00:00:00Z"), activatedAt: null };
 beforeEach(() => { vi.resetAllMocks(); mocks.role.mockResolvedValue({}); mocks.query.mockResolvedValue([shop]); });
 describe("field shop CSV export", () => {

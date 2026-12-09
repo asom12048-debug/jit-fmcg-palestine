@@ -4,8 +4,8 @@ const list = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/prisma", () => ({ prisma: { product: { findMany: list } } }));
 import sitemap from "../src/app/sitemap";
 
-const host = "https://<scrubbed-url-domain>";
-const origin = new URL(host);
+const origin = new URL("https:catalog.example.test");
+const host = origin.origin;
 const item = { id: "p/1", name: "عصير برتقال", description: "  وصف\nالصنف  ", category: "مشروبات", unitSize: "12 علبة", brand: "حصاد", photos: ["/api/public-product-media?id=p1&kind=cover"] };
 afterEach(() => { vi.unstubAllEnvs(); list.mockReset(); });
 
