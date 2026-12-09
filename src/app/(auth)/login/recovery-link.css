@@ -1,0 +1,1 @@
+.hasad-recovery-link{text-align:center;padding:.75rem;background:#f5f6f3}.hasad-recovery-link a{display:inline-flex;align-items:center;min-height:44px;color:#086436;font-weight:700}.login-page:has(+ .hasad-recovery-link){min-height:calc(100svh - 68px)}
