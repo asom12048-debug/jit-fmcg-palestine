@@ -11,7 +11,9 @@ describe("assigned delivery GPS", () => {
   const result = deliveryDirections({ latitude: 31.9, longitude: 35.2 }, { latitude: 32, longitude: 35 });
   expect(result?.source).toBe("order");
   const url = new URL(result!.href);
-  expect(url.origin + url.pathname).toBe("https://<scrubbed-url-domain>/maps/dir/");
+  expect(url.protocol).toBe("https:");
+  expect(url.host).toBe("www.google.com");
+  expect(url.pathname).toBe("/maps/dir/");
   expect(url.searchParams.get("api")).toBe("1");
   expect(url.searchParams.get("destination")).toBe("31.9,35.2");
   expect(url.searchParams.get("dir_action")).toBe("navigate");

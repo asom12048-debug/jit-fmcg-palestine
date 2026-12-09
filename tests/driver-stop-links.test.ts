@@ -10,10 +10,15 @@ describe("driver stop links", () => {
   const result = driverStopLinks(saved, registered, "+12025550123");
   expect(result.gpsStatus).toBe("order");
   expect(result.dial).toBe("tel:+12025550123");
-  expect(new URL(result.preview!).searchParams.get("marker")).toBe("31.9,35.2");
+  const preview = new URL(result.preview!);
+  expect(preview.protocol).toBe("https:");
+  expect(preview.host).toBe("www.openstreetmap.org");
+  expect(preview.searchParams.get("marker")).toBe("31.9,35.2");
   expect(new URL(result.directions!.href).searchParams.get("destination")).toBe("31.9,35.2");
   const pin = new URL(result.googleMaps!);
-  expect(pin.origin + pin.pathname).toBe("https://<scrubbed-url-domain>/maps/search/");
+  expect(pin.protocol).toBe("https:");
+  expect(pin.host).toBe("www.google.com");
+  expect(pin.pathname).toBe("/maps/search/");
   expect(pin.searchParams.get("api")).toBe("1");
   expect(pin.searchParams.get("query")).toBe("31.9,35.2");
   for (const url of [result.preview, result.directions?.href, result.googleMaps]) expect(url).not.toContain("12025550123");
