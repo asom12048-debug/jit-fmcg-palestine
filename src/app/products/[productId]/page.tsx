@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { auth } from "@/auth";
 import { CatalogGalleryView } from "@/components/catalog-gallery-view";
 import { CatalogImage } from "@/components/catalog-product-media";
 import { CatalogProductShare } from "@/components/catalog-product-share";
@@ -14,6 +15,10 @@ export default async function PublicProductPage({ params }: { params: Promise<{ 
   const { productId } = await params;
   const item = await publicProduct(productId);
   if (!item) notFound();
+  const session = await auth();
+  const isRetailer = session?.user.role === "RETAILER";
+  const retailerPath = catalogProductPath(item.id);
+  const href = isRetailer ? retailerPath : `/login?${new URLSearchParams({ callbackUrl: retailerPath })}`;
   return <main className="store-page catalog-product-detail" style={{ maxWidth: "70rem", marginInline: "auto", padding: "1rem" }} dir="rtl" lang="ar">
     <p>حصاد للأعمال · معاينة الصنف</p>
     <div className="catalog-detail-grid">
@@ -24,7 +29,7 @@ export default async function PublicProductPage({ params }: { params: Promise<{ 
         <p>{item.unitSize}</p>
         {item.description && <section><h2>عن الصنف</h2><p className="catalog-detail-description">{item.description}</p></section>}
         <p>أسعار الجملة والطلب متاحان لحسابات التجار.</p>
-        <div className="catalog-detail-actions"><Link className="btn btn-primary" href="/login">تسجيل دخول التاجر</Link><Link className="btn btn-secondary" href={catalogProductPath(item.id)} prefetch={false}>فتح الصنف بحساب التاجر</Link></div>
+        <Link className="btn btn-primary" href={href} prefetch={false}>{isRetailer ? "عرض السعر والطلب" : "سجّل دخولك لعرض السعر والطلب"}</Link>
         <CatalogProductShare productId={item.id} />
       </article>
     </div>
