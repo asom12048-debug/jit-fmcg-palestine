@@ -21,15 +21,16 @@ export default auth((req: AuthenticatedRequest) => {
     url.searchParams.set("callbackUrl", path);
     return NextResponse.redirect(url);
   }
-  const allowed = path.startsWith("/admin") || path.startsWith("/api/admin")
-    ? ["ADMIN", "ACCOUNTANT"].includes(role!)
-    : path.startsWith("/api/accountant") ? role === "ACCOUNTANT" || role === "ADMIN"
-    : path.startsWith("/driver") || path.startsWith("/api/driver") ? role === "DRIVER"
-    : path.startsWith("/retailer") || path.startsWith("/api/retailer") ? role === "RETAILER"
-    : true;
+  const within = (root: string) => path === root || path.startsWith(`${root}/`);
+  if (within("/admin") && role === "ACCOUNTANT") return NextResponse.redirect(new URL("/accounting", req.url));
+  const allowed = within("/admin") || within("/api/admin") ? role === "ADMIN"
+    : within("/accounting") || within("/api/accountant") ? role === "ACCOUNTANT" || role === "ADMIN"
+    : within("/driver") || within("/api/driver") ? role === "DRIVER"
+    : within("/retailer") || within("/api/retailer") ? role === "RETAILER"
+    : within("/api/orders") ? role === "ADMIN" || role === "RETAILER"
+    : false;
   if (allowed) return NextResponse.next();
   return isApi ? apiAuthError(req, 403, "FORBIDDEN") : NextResponse.redirect(new URL("/unauthorized", req.url));
 });
 
-// Public login must remain reachable even when the browser still has a revoked cookie.
-export const config = { matcher: ["/admin/:path*", "/driver/:path*", "/retailer/:path*", "/api/admin/:path*", "/api/driver/:path*", "/api/accountant/:path*", "/api/retailer/:path*", "/api/orders/:path*"] };
+export const config = { matcher: ["/admin/:path*", "/accounting/:path*", "/driver/:path*", "/retailer/:path*", "/api/admin/:path*", "/api/driver/:path*", "/api/accountant/:path*", "/api/retailer/:path*", "/api/orders/:path*"] };
