@@ -6,7 +6,7 @@ const count = new Intl.NumberFormat("ar-PS");
 export async function FieldShopSummary() {
  const agents = await loadAgentShopTotals();
  return <section className="card" aria-labelledby="field-shop-summary-title" style={{ marginBlockEnd: "1rem" }}>
-  <h2 id="field-shop-summary-title">إجمالي المحلات لكل مندوب</h2>
+  <div className="section-header"><h2 id="field-shop-summary-title">إجمالي المحلات لكل مندوب</h2><a className="btn btn-secondary" href="/api/field-shops/summary/export">تصدير الملخص (CSV)</a></div>
   <p>الأعداد من كامل سجل المحلات المسجّلة، ولا تتغيّر بفلاتر القائمة أدناه.</p>
   {agents.length === 0 ? <p>ما في حسابات مندوبين مسجّلة بعد.</p> : <div style={{ overflowX: "auto" }}>
    <table style={{ width: "100%" }} aria-labelledby="field-shop-summary-title">
