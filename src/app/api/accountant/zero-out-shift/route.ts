@@ -24,7 +24,10 @@ export async function POST(request: Request) {
       if (!variance.eq(0)) throw new HttpError(409, "ZERO_OUT_VARIANCE", { variance: variance.toString(), expected: expected.toString() });
       const closed = await transaction.driverShift.updateMany({ where: { id: current.id, status: "OPEN", currentCashInHand: current.currentCashInHand }, data: { cashHandedToAccountant: input.cashHandedToAccountant, currentCashInHand: 0, varianceAmount: variance, status: "ZEROED_OUT", closedAt: new Date() } });
       if (closed.count !== 1) throw new HttpError(409, "SHIFT_BALANCE_CHANGED");
-      await transaction.cashTransaction.create({ data: { shiftId: current.id, type: "CASH_TO_ACCOUNTANT", amount: input.cashHandedToAccountant, idempotencyKey: input.idempotencyKey } });
+      const movement = await transaction.cashTransaction.create({ data: { shiftId: current.id, type: "CASH_TO_ACCOUNTANT", amount: input.cashHandedToAccountant, idempotencyKey: input.idempotencyKey } });
+      await transaction.$executeRaw`
+        INSERT INTO "AccountingAudit" ("action", "movementId", "resourceId", "actorId", "actorRole", "amount", "beforeAmount", "afterAmount")
+        VALUES ('SHIFT_SETTLED', ${movement.id}, ${current.id}, ${session.user.id}, ${session.user.role}, ${movement.amount.toFixed(2)}::numeric, ${expected.toFixed(2)}::numeric, 0.00)`;
       return { shift: await transaction.driverShift.findUniqueOrThrow({ where: { id: current.id } }), replayed: false as const };
     }, { isolationLevel: "Serializable" });
     securityAudit(request, { action: "SHIFT_ZERO_OUT", result: result.replayed ? "REPLAY" : "SUCCESS", actorId: session.user.id, actorRole: session.user.role, resourceType: "DriverShift", resourceId: result.shift.id, metadata: { amount: input.cashHandedToAccountant } });

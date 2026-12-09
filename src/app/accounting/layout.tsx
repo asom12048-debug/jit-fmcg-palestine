@@ -12,6 +12,7 @@ export default async function AccountingLayout({ children }: { children: React.R
   { href: "/accounting/control", label: "أرصدة المحلات وسجل الدفعات", icon: "chart" },
   { href: "/accounting/statements", label: "كشوف حسابات المحلات", icon: "receipt" },
   { href: "/accounting/shifts", label: "تسوية الورديات", icon: "receipt" },
+  { href: "/accounting/audit", label: "سجل التدقيق المالي", icon: "shield" },
  ];
  if (session.user.role === "ADMIN") links.push({ href: "/admin", label: "مركز التحكم", icon: "home" });
  return <HasadWorkspace title="الحسابات والتسويات" brand="حصاد | الحسابات" links={links}>{children}</HasadWorkspace>;
