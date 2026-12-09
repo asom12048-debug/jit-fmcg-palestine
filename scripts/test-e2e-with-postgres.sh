@@ -24,7 +24,8 @@ postgres_port="${JIT_E2E_POSTGRES_PORT:-55432}"
 database_url="postgresql://postgres:postgres@127.0.0.1:${postgres_port}/jit_fmcg_e2e?schema=public"
 app_host="127.0.0.1"
 app_port="3100"
-canonical_origin="https://<scrubbed-url-domain>"
+# The canonical origin is metadata only; browser requests stay on the local app.
+canonical_origin="$(node -p 'new URL("https:catalog.example.test").origin')"
 app_pid=""
 
 validate_database_url() {
@@ -70,7 +71,7 @@ DATABASE_URL="$database_url" PUBLIC_SITE_URL="$canonical_origin" PLAYWRIGHT_E2E=
 app_pid=$!
 
 attempt=0
-until curl --proto http --silent --show-error --output /dev/null --max-time 5 "$app_host:$app_port/catalog-e2e"; do
+until curl --proto http --fail --silent --output /dev/null --max-time 5 "$app_host:$app_port/catalog-e2e"; do
   if ! kill -0 "$app_pid" 2>/dev/null; then
     echo "Application exited before becoming ready." >&2
     exit 1

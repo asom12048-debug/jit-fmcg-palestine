@@ -1,12 +1,14 @@
 import { expect, test } from "@playwright/test";
 
-const ns = "http://<scrubbed-url-domain>/schemas/sitemap/0.9";
+const ns = new URL("http:www.sitemaps.org/schemas/sitemap/0.9").href;
+const localOrigin = new URL("http:127.0.0.1:3100").origin;
 
 test("published sitemap links open anonymously and match product canonicals", async ({ request, page, baseURL }) => {
   test.skip(process.env.RUN_DB_E2E !== "true", "Requires the isolated seeded PostgreSQL app");
   test.setTimeout(120_000);
-  const canonical = new URL(process.env.PUBLIC_SITE_URL ?? "");
-  if (!baseURL || new URL(baseURL).origin !== "http://<scrubbed-url-domain>") throw new Error("Expected the isolated local test app");
+  const canonical = process.env.PUBLIC_SITE_URL;
+  if (!canonical || !URL.canParse(canonical) || new URL(canonical).protocol !== "https:") throw new Error("Expected a valid HTTPS PUBLIC_SITE_URL from the PostgreSQL E2E harness");
+  if (!baseURL || new URL(baseURL).origin !== localOrigin) throw new Error("Expected the isolated local test app");
   const options = { maxRedirects: 0, timeout: 30_000 };
 
   const robots = await request.get("/robots.txt", options);
@@ -32,7 +34,7 @@ test("published sitemap links open anonymously and match product canonicals", as
   for (const loc of urls) {
     await test.step(`Check ${loc}`, async () => {
       const url = new URL(loc);
-      expect(url.origin).toBe(canonical.origin);
+      expect(url.origin).toBe(new URL(canonical).origin);
       expect(url.href).toBe(loc);
       expect(url.pathname).toMatch(/^\/products\/[^/]+$/);
       expect(`${url.username}${url.password}${url.search}${url.hash}`).toBe("");

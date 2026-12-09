@@ -35,9 +35,9 @@ async function captureMobile(page: Page, info: TestInfo, name: string) {
 
 async function signInDemo(page: Page, email: string, destination: string) {
   // Matches the password used by the isolated PostgreSQL browser harness only.
-  await page.getByLabel("البريد الإلكتروني", { exact: true }).fill(email);
-  await page.getByLabel("كلمة المرور", { exact: true }).fill("ci-e2e-demo-password");
-  await page.getByRole("button", { name: "تسجيل الدخول", exact: true }).click();
+  await page.getByLabel("رقم الجوال أو البريد الإلكتروني", { exact: true }).fill(email, { timeout: 15_000 });
+  await page.getByLabel("كلمة المرور", { exact: true }).fill("ci-e2e-demo-password", { timeout: 15_000 });
+  await page.getByRole("button", { name: "تسجيل الدخول", exact: true }).click({ timeout: 15_000 });
   await expect(page).toHaveURL(url => url.pathname === destination, { timeout: 30_000 });
 }
 
