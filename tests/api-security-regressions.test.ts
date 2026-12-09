@@ -1,7 +1,31 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
+import { D } from "@/lib/money";
+import { POST as deliver } from "../src/app/api/admin/warehouse/orders/[orderId]/deliver/route";
+import { testRequest } from "./helpers/test-request";
+
+const db = vi.hoisted(() => ({ order: vi.fn(), fulfillment: vi.fn(), stop: vi.fn(), cash: vi.fn(), query: vi.fn(), update: vi.fn() }));
+vi.mock("@/auth", () => ({ auth: async () => ({ user: { id: "admin", role: "ADMIN" } }) }));
+vi.mock("@/lib/prisma", () => ({ prisma: { $transaction: (fn: (tx: unknown) => unknown) => fn({ order: { findUnique: db.order, updateMany: db.update }, orderFulfillment: { findUnique: db.fulfillment }, deliveryStop: { findUnique: db.stop }, cashTransaction: { findUnique: db.cash }, $queryRaw: db.query }) } }));
 
 const source = (path: string) => readFileSync(path, "utf8");
+const line = { orderItemId: "line-1", deliveredQuantity: 1, returnedQuantity: 0, damagedQuantity: 0 };
+const proof = { warehouseId: "warehouse-1", recipientName: "Test recipient", paymentMethod: "CREDIT", amountCollected: 0, signatureData: "data:image/png;base64,AA==", proofImageData: "data:image/png;base64,AA==", idempotencyKey: "fcf5e270-245a-4f4a-9c14-930ecbd270a8", items: [line] };
+async function rejectDelivery(overrides: Partial<typeof proof>, status: number, code: string) {
+  const response = await deliver(new Request(testRequest("/api/admin/warehouse/orders/order-1/deliver"), { method: "POST", body: JSON.stringify({ ...proof, ...overrides }) }), { params: Promise.resolve({ orderId: "order-1" }) });
+  expect(response.status).toBe(status);
+  expect(await response.json()).toMatchObject({ ok: false, error: { code } });
+  expect(db.update).not.toHaveBeenCalled();
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  db.order.mockResolvedValue({ id: "order-1", shiftId: "shift-1", shift: { driverId: "driver-1", status: "OPEN" }, status: "LOADED_ON_VEHICLE", retailerId: "store-1", finalPayableCod: D(50), retailer: { creditLimit: D(100) } });
+  db.fulfillment.mockResolvedValue({ warehouseId: "warehouse-1", status: "LOADED" });
+  db.stop.mockResolvedValue({ run: { driverId: "driver-1", warehouseId: "warehouse-1" }, deliveredItems: [{ orderItemId: "line-1", loadedQuantity: 1 }] });
+  db.cash.mockResolvedValue(null);
+  db.query.mockResolvedValue([{ outstanding: D(60) }]);
+});
 
 describe("API security regressions", () => {
   it("scopes order idempotency replay to the authenticated retailer and original cashback intent", () => {
@@ -12,22 +36,21 @@ describe("API security regressions", () => {
     expect(code).toContain("IDEMPOTENCY_KEY_CONFLICT");
   });
 
-  it("keeps credit deliveries distinct from paid deliveries", () => {
-    const route = source("src/app/api/admin/warehouse/orders/[orderId]/deliver/route.ts");
-    const schema = source("prisma/schema.prisma");
-    expect(route).toContain('isCredit ? "DELIVERED_CREDIT" : "DELIVERED_PAID"');
-    expect(route).toContain("CREDIT_LIMIT_EXCEEDED");
-    expect(schema).toContain("DELIVERED_CREDIT");
+  it("rejects credit beyond the available limit", async () => {
+    await rejectDelivery({}, 422, "CREDIT_LIMIT_EXCEEDED");
   });
 
-  it("binds loaded and delivered stock mutations to their warehouse", () => {
-    for (const path of ["src/app/api/admin/warehouse/orders/[orderId]/load/route.ts", "src/app/api/admin/warehouse/orders/[orderId]/deliver/route.ts"]) expect(source(path)).toContain("warehouseId: input.warehouseId");
+  it("rejects a mismatched warehouse before delivery and retains the load guard", async () => {
+    expect(source("src/app/api/admin/warehouse/orders/[orderId]/load/route.ts")).toContain("warehouseId: input.warehouseId");
+    await rejectDelivery({ warehouseId: "warehouse-2" }, 409, "DELIVERY_LINK_MISMATCH");
   });
 
-  it("validates delivery payment and rejects duplicate or extra lines", () => {
-    const code = source("src/app/api/admin/warehouse/orders/[orderId]/deliver/route.ts");
-    expect(code).toContain("INVALID_COLLECTED_AMOUNT");
-    expect(code).toContain("INVALID_DELIVERY_ITEMS");
+  it("validates payment and rejects duplicate or extra delivery lines", async () => {
+    await rejectDelivery({ amountCollected: 1 }, 400, "INVALID_COLLECTED_AMOUNT");
+    db.stop.mockResolvedValueOnce({ run: { driverId: "driver-1", warehouseId: "warehouse-1" }, deliveredItems: [{ orderItemId: "line-1", loadedQuantity: 1 }, { orderItemId: "line-2", loadedQuantity: 1 }] });
+    await rejectDelivery({ items: [line, line] }, 409, "FULL_DELIVERY_REQUIRED");
+    await rejectDelivery({ items: [line, { ...line, orderItemId: "extra" }] }, 409, "FULL_DELIVERY_REQUIRED");
+    await rejectDelivery({ items: [{ ...line, orderItemId: "wrong" }] }, 409, "FULL_DELIVERY_REQUIRED");
   });
 
   it("protects retailer APIs in middleware", () => {

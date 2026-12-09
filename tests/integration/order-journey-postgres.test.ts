@@ -61,15 +61,15 @@ describeDb("order journey: receiving to warehouse, driver and accounting", () =>
       await db!.$transaction(async tx => {
         fixture = tx;
         const tag = randomUUID();
-        const user = (role: UserRole, suffix = role) => tx.user.create({ data: { role, name: suffix, email: `${suffix}-${tag}@test.invalid`, passwordHash: "fixture-only" } });
-        const admin = await user("ADMIN"), driver = await user("DRIVER"), other = await user("DRIVER", "DRIVER" + "-other" as UserRole), accountant = await user("ACCOUNTANT"), retailer = await user("RETAILER");
+        const user = (role: UserRole, suffix: string = role) => tx.user.create({ data: { role, name: suffix, email: `${suffix}-${tag}@test.invalid`, passwordHash: "fixture-only" } });
+        const admin = await user("ADMIN"), driver = await user("DRIVER"), other = await user("DRIVER", "DRIVER-other"), accountant = await user("ACCOUNTANT"), retailer = await user("RETAILER");
         const as = (actor: { id: string; role: UserRole }) => Object.assign(session, { id: actor.id, role: actor.role });
         const store = await tx.retailerStore.create({ data: { ownerId: retailer.id, shopName: "Journey test", city: "Test", zone: "Test", creditLimit: 100 } });
         const supplier = await tx.supplier.create({ data: { name: "Journey supplier" } });
         const product = await tx.product.create({ data: { sku: tag, name: "Journey product", category: "Test", unitSize: "Carton", supplierId: supplier.id, wholesalePrice: 25, cashbackPercentage: 5 } });
         const warehouse = await tx.warehouse.create({ data: { code: tag, name: "Journey warehouse", city: "Test" } });
-        const location = await tx.warehouseLocation.create({ data: { warehouseId: warehouse.id, code: "RECV", name: "Receiving", type: "RECEIVING" } });
         const warehouseId = warehouse.id;
+        const location = await tx.warehouseLocation.create({ data: { warehouseId, code: "RECV", name: "Receiving", type: "RECEIVING" } });
         as(admin);
         for (const lot of ["A", "B"]) {
           await data(await receive(request("/api/admin/warehouse/receipts", { warehouseId, supplierId: supplier.id, receivingLocationId: location.id, supplierDocumentNumber: `${tag}-${lot}`, idempotencyKey: randomUUID(), lines: [{ productId: product.id, lotNumber: lot, acceptedQuantity: 1, rejectedQuantity: 0, unitCost: 10 }] })), 201);
@@ -129,11 +129,14 @@ describeDb("order journey: receiving to warehouse, driver and accounting", () =>
           expect(audit.count).toBe(1);
         }
         const settlement = { shiftId, cashHandedToAccountant: cash, idempotencyKey: randomUUID() };
-        await data(await settle(request("/api/accountant/zero-out-shift", settlement)), 200);
-        await data(await settle(request("/api/accountant/zero-out-shift", settlement)), 200);
-        expect(await tx.cashTransaction.count({ where: { shiftId, type: "CASH_TO_ACCOUNTANT" } })).toBe(1);
-        const [audit] = await tx.$queryRaw<{ count: number }[]>`SELECT COUNT(*)::int AS count FROM "AccountingAudit" WHERE "action" = 'SHIFT_SETTLED' AND "resourceId" = ${shiftId}`;
-        expect(audit.count).toBe(1);
+        const close = (amount: number) => settle(request("/api/accountant/zero-out-shift", { ...settlement, cashHandedToAccountant: amount }));
+        expect((await close(cash + 1)).status).toBe(409);
+        expect(await data(await close(cash), 200)).toMatchObject({ replayed: false });
+        expect(await data(await close(cash), 200)).toMatchObject({ replayed: true });
+        expect((await close(cash + 1)).status).toBe(409);
+        expect(await tx.cashTransaction.count({ where: { shiftId, type: "CASH_TO_ACCOUNTANT" } })).toBe(cash === 0 ? 0 : 1);
+        const audit = await tx.$queryRaw<{ amount: string; beforeAmount: string; afterAmount: string }[]>`SELECT "amount"::text, "beforeAmount"::text, "afterAmount"::text FROM "AccountingAudit" WHERE "action" = 'SHIFT_SETTLED' AND "resourceId" = ${shiftId}`;
+        expect(audit).toEqual([{ amount: cash.toFixed(2), beforeAmount: cash.toFixed(2), afterAmount: "0.00" }]);
         expect((await tx.driverShift.findUniqueOrThrow({ where: { id: shiftId } })).status).toBe("ZEROED_OUT");
         throw rollback;
       }, { isolationLevel: "Serializable", timeout: 25_000 });
