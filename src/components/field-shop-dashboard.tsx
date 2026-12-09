@@ -11,7 +11,9 @@ export async function FieldShopDashboard({ audience, params }: { audience: "admi
  if (!data) return <section className="card"><h1>{title}</h1><p>صلاحية متابعة المحلات غير مفعّلة لحسابك.</p></section>;
  const { filters, agents, shops, hasNext } = data;
  const root = admin ? "/admin/field-shops" : "/driver/shops/tracking";
- const pageLink = (page: number) => `${root}?${new URLSearchParams({ ...(filters.agent ? { agent: filters.agent } : {}), ...(filters.q ? { q: filters.q } : {}), ...(filters.status ? { status: filters.status } : {}), page: String(page) })}`;
+ const filterQuery = { ...(filters.agent ? { agent: filters.agent } : {}), ...(filters.q ? { q: filters.q } : {}), ...(filters.status ? { status: filters.status } : {}) };
+ const pageLink = (page: number) => `${root}?${new URLSearchParams({ ...filterQuery, page: String(page) })}`;
+ const reportHref = `/api/field-shops/export?${new URLSearchParams({ ...filterQuery, audience })}`;
  const unknownAgent = filters.agent && !agents.some(agent => agent.id === filters.agent);
  return <section className="admin-list-page field-shop-dashboard" aria-labelledby="field-shop-title">
   <header className="section-header"><div><h1 id="field-shop-title">{title}</h1><p>{admin ? "اختَر مندوبًا لمتابعة المحلات المسجّلة باسمه وحالة تفعيلها." : "تابع المحلات التي سجّلتها وحالة تفعيل كل محل."}</p></div><Link className="btn btn-secondary" href={admin ? "/admin/shop-enrollment" : "/driver/shops"}>{admin ? "التسجيل والبونص" : "إضافة محل"}</Link></header>
@@ -21,6 +23,7 @@ export async function FieldShopDashboard({ audience, params }: { audience: "admi
    <label>حالة التفعيل<select name="status" defaultValue={filters.status}><option value="">كل الحالات</option><option value="active">مفعّل</option><option value="pending">بانتظار التفعيل</option></select></label>
    <button type="submit" className="btn btn-primary">عرض النتائج</button><Link className="btn btn-secondary" href={root}>مسح الفلاتر</Link>
   </form>
+  <div className="field-shop-pages"><a className="btn btn-secondary" href={reportHref}>تصدير التقرير (CSV)</a><span>يشمل كل الصفحات حسب الفلاتر المطبّقة.</span></div>
   {shops.length === 0 ? <p className="card">ما في محلات مطابقة لهالفلاتر.</p> : <div className="field-shop-grid">{shops.map(shop => <article className="card field-shop-entry" key={shop.storeId}>
    <h2>{shop.shopName}</h2><p><span className={`badge ${shop.activatedAt ? "badge-success" : "badge-info"}`}>{shop.activatedAt ? "مفعّل" : "بانتظار التفعيل"}</span></p>
    {admin && <p>المندوب: {shop.agentName}</p>}
