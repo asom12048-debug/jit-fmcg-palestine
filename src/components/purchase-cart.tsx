@@ -84,13 +84,20 @@ export function PurchaseCart({ products, scope }: { products: Product[]; scope: 
       {cart === null ? !error && <p role="status">جارٍ تحميل السلة…</p> : <>
         {unavailable.length > 0 && <div className="inline-alert warning"><p>في السلة {unavailable.length} صنف غير متاح حاليًا.</p><button type="button" className="btn btn-secondary" disabled={busy} onClick={() => save(Object.fromEntries(lines.map(line => [line.id, line.quantity])))}>إزالة الأصناف غير المتاحة</button></div>}
         {!lines.length ? <p>سلة الطلب فارغة. اختَر الأصناف من الكتالوج.</p> : <>
-          <div className="hasad-table-wrap" tabIndex={0} role="region" aria-label="أصناف سلة الطلب"><table className="hasad-table"><thead><tr><th scope="col">الصنف</th><th scope="col">السعر الصافي</th><th scope="col">الكمية</th><th scope="col">الإجمالي</th><th scope="col">الإجراءات</th></tr></thead><tbody>{lines.map(line => <tr key={line.id}>
-            <th scope="row">{line.name}<small>{line.unitSize}</small></th><td>{money(Number(line.netPrice))}</td><td><div className="hasad-cart-quantity"><button type="button" disabled={busy} aria-label={`إنقاص كمية ${line.name}`} onClick={() => save(setCartQuantity(cart, line.id, line.quantity - 1))}>−</button><output>{line.quantity}</output><button type="button" disabled={busy || line.quantity >= MAX_CART_QUANTITY} aria-label={`زيادة كمية ${line.name}`} onClick={() => save(setCartQuantity(cart, line.id, line.quantity + 1))}>+</button></div></td><td>{money(Number(line.netPrice) * line.quantity)}</td><td><button type="button" disabled={busy} aria-label={`إزالة ${line.name}`} onClick={() => save(setCartQuantity(cart, line.id, 0))}>إزالة</button></td>
-          </tr>)}</tbody></table></div>
-          <div className="hasad-cart-footer"><div className="hasad-cart-credit"><label><input type="checkbox" checked={useCredit} disabled={!wallet || busy} onChange={event => setRedeem(event.target.checked)} /> استخدام رصيد الشراء</label><p>الرصيد المتاح: {insights ? money(wallet) : "غير متاح"}</p><Link href="/retailer/rewards">عرض محفظة المكافآت</Link></div>
-          <dl className="hasad-cart-totals"><dt>قبل الخصم</dt><dd>{money(subtotal)}</dd><dt>التوفير</dt><dd>{money(savings)}</dd><dt>الإجمالي بعد الخصم</dt><dd>{money(total)}</dd><dt>رصيد مستخدم</dt><dd>{money(credit)}</dd><dt>مكافآت متوقعة</dt><dd>{money(cashback)}</dd><dt className="hasad-cart-payable">المبلغ المتوقع عند التسليم</dt><dd className="hasad-cart-payable">{money(payable)}</dd></dl></div>
-          {overLimit && <p role="alert">المبلغ المتوقع عند التسليم يتجاوز حد الإنفاق المتبقي اليوم.</p>}
-          <button className="btn btn-primary hasad-cart-submit" type="button" disabled={busy || !insights || overLimit || unavailable.length > 0} onClick={() => void submit()}>{busy ? "جارٍ تأكيد الطلب…" : "تأكيد الطلب"}</button><p>الخادم يتحقق من الأسعار والرصيد والحد اليومي وقت التأكيد.</p>
+          <section className="hasad-cart-step" aria-labelledby="cart-quantities"><h2 id="cart-quantities">الأصناف والكميات</h2>
+            <ul className="hasad-cart-lines">{lines.map(line => <li key={line.id} className="hasad-cart-line">
+              <div><h3>{line.name}</h3><p>{line.unitSize} · <bdi>{money(Number(line.netPrice))}</bdi> للوحدة</p></div>
+              <div className="hasad-cart-quantity"><button type="button" className="btn btn-secondary" disabled={busy || line.quantity <= 1} aria-label={`إنقاص كمية ${line.name}`} onClick={() => save(setCartQuantity(cart, line.id, line.quantity - 1))}>−</button><output aria-label={`كمية ${line.name}`}>{line.quantity}</output><button type="button" className="btn btn-secondary" disabled={busy || line.quantity >= MAX_CART_QUANTITY} aria-label={`زيادة كمية ${line.name}`} onClick={() => save(setCartQuantity(cart, line.id, line.quantity + 1))}>+</button></div>
+              <strong><bdi>{money(Number(line.netPrice) * line.quantity)}</bdi></strong><button type="button" className="btn btn-secondary" disabled={busy} aria-label={`إزالة ${line.name}`} onClick={() => save(setCartQuantity(cart, line.id, 0))}>إزالة</button>
+            </li>)}</ul>
+          </section>
+          <section className="hasad-cart-step" aria-labelledby="cart-summary"><h2 id="cart-summary">ملخّص الطلب</h2>
+            <div className="hasad-cart-footer"><div className="hasad-cart-credit"><label><input type="checkbox" checked={useCredit} disabled={!wallet || busy} onChange={event => setRedeem(event.target.checked)} /> استخدام رصيد الشراء</label><p>الرصيد المتاح: {insights ? money(wallet) : "غير متاح"}</p><Link href="/retailer/rewards">عرض محفظة المكافآت</Link></div>
+            <dl className="hasad-cart-totals"><dt>قبل الخصم</dt><dd>{money(subtotal)}</dd><dt>التوفير</dt><dd>{money(savings)}</dd><dt>الإجمالي بعد الخصم</dt><dd>{money(total)}</dd><dt>رصيد مستخدم</dt><dd>{money(credit)}</dd><dt>مكافآت متوقعة</dt><dd>{money(cashback)}</dd><dt className="hasad-cart-payable">المبلغ المتوقع عند التسليم</dt><dd className="hasad-cart-payable">{money(payable)}</dd></dl></div>
+            {overLimit && <p role="alert">المبلغ المتوقع عند التسليم يتجاوز حد الإنفاق المتبقي اليوم.</p>}
+            <p id="cart-confirm-help">الخادم يتحقق من الأسعار والرصيد والحد اليومي وقت التأكيد.</p>
+          </section>
+          <button className="btn btn-primary hasad-cart-submit" type="button" aria-describedby="cart-confirm-help" disabled={busy || !insights || overLimit || unavailable.length > 0} onClick={() => void submit()}>{busy ? "جارٍ تأكيد الطلب…" : "تأكيد الطلب"}</button>
         </>}
       </>}
     </>}
