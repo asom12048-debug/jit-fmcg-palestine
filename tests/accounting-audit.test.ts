@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ role: vi.fn(), sql: vi.fn() }));
-vi.mock("@/lib/authorize", () => ({ requireRole: mocks.role, HttpError: class HttpError extends Error { constructor(public status: number) { super("denied"); } } }));
+vi.mock("@/lib/authorize", () => ({ requireRole: mocks.role, HttpError: class HttpError extends Error { constructor(public status: number, message: string, public details?: unknown) { super(message); } } }));
 vi.mock("@/lib/prisma", () => ({ prisma: { $queryRaw: mocks.sql } }));
 import { HttpError } from "@/lib/authorize";
 import { loadAccountingAudit } from "../src/lib/accounting-audit";
@@ -14,7 +14,7 @@ const request = (query = "") => {
 beforeEach(() => { vi.resetAllMocks(); mocks.sql.mockResolvedValue([]); });
 describe("accounting audit reads and exports", () => {
  it("authorizes before querying", async () => {
-  mocks.role.mockRejectedValue(new HttpError(403));
+  mocks.role.mockRejectedValue(new HttpError(403, "denied"));
   await expect(loadAccountingAudit({})).rejects.toThrow("denied");
   expect((await GET(request())).status).toBe(403);
   expect(mocks.role).toHaveBeenCalledWith(["ADMIN", "ACCOUNTANT"]);
