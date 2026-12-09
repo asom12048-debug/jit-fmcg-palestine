@@ -9,7 +9,9 @@ export async function AdminShopDemand({ kind, params }: { kind: "shop" | "produc
  const path = products ? "/admin/product-demand" : "/admin/field-shops/demand";
  const data = products ? await loadProductDemand(params) : await loadShopDemand(params);
  const { filters, rows, hasNext } = data;
- const link = (page: number) => `${path}?${new URLSearchParams({ q: filters.q, sort: filters.least ? "least" : "most", ...("categories" in data ? { category: filters.category } : { agent: filters.agent }), page: String(page) })}`;
+ const applied = { q: filters.q, sort: filters.least ? "least" : "most", ...(products ? { category: filters.category } : { agent: filters.agent }) };
+ const link = (page: number) => `${path}?${new URLSearchParams({ ...applied, page: String(page) })}`;
+ const exportHref = `/api/admin/demand-export?${new URLSearchParams({ ...applied, kind })}`;
  return <section className="shop-ops" dir="rtl">
   <header className="section-header"><div><p className="eyebrow">متابعة الطلبات</p><h1>{products ? "الطلب على المنتجات" : "ترتيب المحلات حسب الطلب"}</h1></div><Link className="btn btn-secondary" href="/admin/field-shops">رجوع لمتابعة المحلات</Link></header>
   <p>{products ? "ترتيب الأصناف النشطة حسب مجموع الوحدات المطلوبة، مع عرض عدد الطلبات لكل صنف." : "ترتيب المحلات التي سجّلها المندوبون حسب عدد طلبات كل محل."} يشمل السجل الكامل، بما فيه النتائج بدون طلبات. الطلبات المؤجلة والمغلقة غير محسوبة.</p>
@@ -19,6 +21,7 @@ export async function AdminShopDemand({ kind, params }: { kind: "shop" | "produc
    <label>الترتيب<select name="sort" defaultValue={filters.least ? "least" : "most"}><option value="most">الأكثر طلبًا</option><option value="least">الأقل طلبًا</option></select></label>
    <button className="btn btn-primary" type="submit">عرض النتائج</button><Link className="btn btn-secondary" href={path}>مسح الفلاتر</Link>
   </form>
+  <div className="shop-ops-actions"><a className="btn btn-secondary" href={exportHref}>تصدير التقرير (CSV)</a><span>يشمل كل الصفحات حسب الفلاتر والترتيب المطبّقين.</span></div>
   {!rows.length ? <p className="card">لا توجد نتائج مطابقة.</p> : <div className="card shop-ops-table"><table>
    <caption>{products ? "الأصناف حسب الطلب" : "المحلات حسب الطلب"}</caption><thead><tr><th scope="col">{products ? "الصنف" : "المحل"}</th><th scope="col">{products ? "الفئة" : "المندوب"}</th>{products && <th scope="col">الوحدات المطلوبة</th>}<th scope="col">عدد الطلبات</th></tr></thead>
    <tbody>{rows.map(row => <tr key={row.id}><th scope="row">{"sku" in row ? <>{row.name}<small><bdi>{row.sku}</bdi> · {row.unitSize}</small></> : <Link href={`/admin/field-shops/${encodeURIComponent(row.id)}`}>{row.name}</Link>}</th><td>{row.category}</td>{"units" in row && <td>{count.format(row.units)}</td>}<td>{count.format(row.orders)}</td></tr>)}</tbody>
