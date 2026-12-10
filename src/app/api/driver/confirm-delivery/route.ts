@@ -1,17 +1,48 @@
 import { apiSuccess } from "@/lib/api-response";
-import { apiError, requireRole } from "@/lib/authorize";
+import { apiError, HttpError, requireRole } from "@/lib/authorize";
 import { confirmOrderDelivery } from "@/lib/confirm-order-delivery";
+import { driverDeliveryProof, requireDriverProof } from "@/lib/driver-delivery-proof";
+import { prisma } from "@/lib/prisma";
 import { securityAudit } from "@/lib/security-audit";
 import { z } from "zod";
 
-const schema = z.object({ orderId: z.string().min(1).max(128), cashCollected: z.coerce.number().nonnegative(), idempotencyKey: z.string().uuid() }).strict();
+const id = z.string().min(1).max(128);
+const schema = z.object({ orderId: id, cashCollected: z.coerce.number().nonnegative(), idempotencyKey: z.string().uuid(), proof: driverDeliveryProof.optional() }).strict();
+
+export async function GET(request: Request) {
+  try {
+    const session = await requireRole(["DRIVER"]);
+    const orderId = id.parse(new URL(request.url).searchParams.get("orderId"));
+    const order = await prisma.order.findFirst({ where: { id: orderId, status: "LOADED_ON_VEHICLE", shift: { driverId: session.user.id, status: "OPEN" } }, select: { id: true } });
+    if (!order) throw new HttpError(404, "ORDER_NOT_ASSIGNED");
+    const stop = await prisma.deliveryStop.findUnique({ where: { orderId }, select: { id: true } });
+    return apiSuccess({ supportsProof: Boolean(stop), requiresProof: Boolean(stop) && requireDriverProof() }, { request });
+  } catch (error) { return apiError(error, request); }
+}
+
+async function readBody(request: Request) {
+  const reader = request.body?.getReader();
+  if (!reader) throw new HttpError(400, "VALIDATION_ERROR");
+  const decoder = new TextDecoder();
+  let length = 0, text = "";
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      length += value.byteLength;
+      if (length > 128_000) { await reader.cancel(); throw new HttpError(413, "DELIVERY_PROOF_TOO_LARGE"); }
+      text += decoder.decode(value, { stream: true });
+    }
+    try { return JSON.parse(text + decoder.decode()) as unknown; } catch { throw new HttpError(400, "VALIDATION_ERROR"); }
+  } finally { reader.releaseLock(); }
+}
 
 export async function POST(request: Request) {
   try {
     const session = await requireRole(["DRIVER"]);
-    const input = schema.parse(await request.json());
-    const result = await confirmOrderDelivery({ ...input, actorId: session.user.id, driverOnly: true, paymentMethod: "CASH", amount: input.cashCollected });
-    securityAudit(request, { action: "DELIVERY_COLLECTION", result: result.replayed ? "REPLAY" : "SUCCESS", actorId: session.user.id, actorRole: session.user.role, resourceType: "Order", resourceId: result.orderId, metadata: { amount: input.cashCollected } });
+    const { orderId, cashCollected, idempotencyKey, proof } = schema.parse(await readBody(request));
+    const result = await confirmOrderDelivery({ orderId, idempotencyKey, actorId: session.user.id, driverOnly: true, paymentMethod: "CASH", amount: cashCollected, driverProof: proof });
+    securityAudit(request, { action: "DELIVERY_COLLECTION", result: result.replayed ? "REPLAY" : "SUCCESS", actorId: session.user.id, actorRole: session.user.role, resourceType: "Order", resourceId: result.orderId, metadata: { amount: cashCollected } });
     return apiSuccess({ orderId: result.orderId, status: result.status, replayed: result.replayed }, { request });
   } catch (error) { return apiError(error, request); }
 }
