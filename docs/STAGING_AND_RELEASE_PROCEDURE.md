@@ -11,15 +11,13 @@
 ## Staging
 
 1. اختر commit مدمجًا في `main` وimage digest غير قابل للتغيير.
-2. حقن `AUTH_SECRET`, `DATABASE_URL`, و`MIGRATION_DATABASE_URL` من secret manager.
-3. تأكد أن runtime role وmigration role منفصلان وأن TLS يتحقق من hostname.
-4. شغل `node scripts/validate-production-env.mjs` داخل artifact.
-5. شغل `node scripts/migration-preflight.mjs` باستخدام migration URL.
-6. شغل `bash scripts/deploy-production.sh` من نفس artifact.
-7. انشر image digest نفسه إلى staging دون إعادة بناء.
-8. انتظر نجاح liveness ثم readiness.
-9. نفذ رحلات الأدوار الحرجة وسجل الأدلة في `docs/LAUNCH_EVIDENCE_PACK.md`.
-10. نفذ اختبار الحمل وتمرين rollback وrestore drill في بيئات معزولة.
+2. احقن `AUTH_SECRET` و`DATABASE_URL` و`MIGRATION_DATABASE_URL` من secret manager. تأكد أن العنوانين يخصان قاعدة staging المعزولة وأن دور التشغيل منفصل عن دور الترحيل وأن TLS يتحقق من hostname.
+3. مرّر `REQUIRE_DRIVER_DELIVERY_PROOF` و`DELIVERY_SIGNATURE_WAREHOUSE_GRANTS` من إعدادات staging نفسها التي ستُمرّر للتطبيق، وليس من قيم بديلة للفحص. استخدم artifact الترحيل المطابق للالتزام، مع اعتماديات lockfile المثبتة بما فيها `tsx`.
+4. نفّذ `DEPLOY_TARGET=staging bash scripts/deploy-staging.sh` بدل استدعاء سكربت الإنتاج مباشرة. هذه نقطة دخول الترحيلات لـstaging: تتحقق أولًا من إعدادات التوقيع وتوقف التنفيذ عند الفشل، ثم تستدعي سلسلة التحقق والترحيل الحالية. لا تعتبر علامة `DEPLOY_TARGET` إثباتًا لهوية قاعدة البيانات.
+5. بعد نجاح الخطوة السابقة، انشر image digest نفسه إلى staging دون إعادة بناء عبر منصة النشر المعتمدة.
+6. انتظر نجاح liveness ثم readiness.
+7. نفّذ رحلات الأدوار الحرجة ومصفوفة [تنزيل التوقيع](staging-signature-download-matrix.md) عبر الوكيل الفعلي، وسجل الأدلة في `docs/LAUNCH_EVIDENCE_PACK.md`.
+8. نفّذ اختبار الحمل وتمرين rollback وrestore drill في بيئات معزولة.
 
 ## Production
 
@@ -37,7 +35,7 @@
 
 أوقف الإطلاق إذا فشل أي مما يلي:
 
-- environment validation.
+- environment validation، بما فيه فحص إعدادات توقيع staging.
 - migration preflight أو deployment.
 - liveness أو readiness.
 - authorization boundary.

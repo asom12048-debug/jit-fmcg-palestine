@@ -1,39 +1,48 @@
 import { apiSuccess } from "@/lib/api-response";
 import { apiError, HttpError, requireRole } from "@/lib/authorize";
-import { D } from "@/lib/money";
+import { confirmOrderDelivery } from "@/lib/confirm-order-delivery";
+import { driverDeliveryProof, requireDriverProof } from "@/lib/driver-delivery-proof";
 import { prisma } from "@/lib/prisma";
 import { securityAudit } from "@/lib/security-audit";
 import { z } from "zod";
 
-const schema = z.object({ orderId: z.string().min(1).max(128), cashCollected: z.coerce.number().nonnegative(), idempotencyKey: z.string().uuid() }).strict();
+const id = z.string().min(1).max(128);
+const schema = z.object({ orderId: id, cashCollected: z.coerce.number().nonnegative(), idempotencyKey: z.string().uuid(), proof: driverDeliveryProof.optional() }).strict();
+
+export async function GET(request: Request) {
+  try {
+    const session = await requireRole(["DRIVER"]);
+    const orderId = id.parse(new URL(request.url).searchParams.get("orderId"));
+    const order = await prisma.order.findFirst({ where: { id: orderId, status: "LOADED_ON_VEHICLE", shift: { driverId: session.user.id, status: "OPEN" } }, select: { id: true } });
+    if (!order) throw new HttpError(404, "ORDER_NOT_ASSIGNED");
+    const stop = await prisma.deliveryStop.findUnique({ where: { orderId }, select: { id: true } });
+    return apiSuccess({ supportsProof: Boolean(stop), requiresProof: Boolean(stop) && requireDriverProof() }, { request });
+  } catch (error) { return apiError(error, request); }
+}
+
+async function readBody(request: Request) {
+  const reader = request.body?.getReader();
+  if (!reader) throw new HttpError(400, "VALIDATION_ERROR");
+  const decoder = new TextDecoder();
+  let length = 0, text = "";
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      length += value.byteLength;
+      if (length > 128_000) { await reader.cancel(); throw new HttpError(413, "DELIVERY_PROOF_TOO_LARGE"); }
+      text += decoder.decode(value, { stream: true });
+    }
+    try { return JSON.parse(text + decoder.decode()) as unknown; } catch { throw new HttpError(400, "VALIDATION_ERROR"); }
+  } finally { reader.releaseLock(); }
+}
 
 export async function POST(request: Request) {
   try {
     const session = await requireRole(["DRIVER"]);
-    const input = schema.parse(await request.json());
-    const result = await prisma.$transaction(async (transaction) => {
-      const key = `delivery:${input.idempotencyKey}`;
-      const replay = await transaction.cashTransaction.findUnique({ where: { idempotencyKey: key } });
-      if (replay) {
-        const order = await transaction.order.findUnique({ where: { id: input.orderId }, include: { shift: true } });
-        if (!order?.shift || order.shift.driverId !== session.user.id || replay.shiftId !== order.shiftId || replay.type !== "DELIVERY_COLLECTION" || !D(replay.amount).eq(input.cashCollected)) throw new HttpError(409, "IDEMPOTENCY_KEY_CONFLICT");
-        return { orderId: order.id, status: order.status, replayed: true as const };
-      }
-      const order = await transaction.order.findUnique({ where: { id: input.orderId }, include: { shift: true } });
-      if (!order || !order.shift || order.shift.driverId !== session.user.id) throw new HttpError(404, "ORDER_NOT_ASSIGNED");
-      if (order.status !== "LOADED_ON_VEHICLE" || order.shift.status !== "OPEN") throw new HttpError(409, "ORDER_OR_SHIFT_CLOSED");
-      if (!D(input.cashCollected).eq(order.finalPayableCod)) throw new HttpError(400, "CASH_MUST_EQUAL_COD");
-      const delivered = await transaction.order.updateMany({ where: { id: order.id, status: "LOADED_ON_VEHICLE", shiftId: order.shiftId }, data: { status: "DELIVERED_PAID", deliveredAt: new Date() } });
-      if (delivered.count !== 1) throw new HttpError(409, "DELIVERY_STATE_CHANGED");
-      await transaction.driverShift.update({ where: { id: order.shiftId! }, data: { totalCollectedCash: { increment: order.finalPayableCod }, currentCashInHand: { increment: order.finalPayableCod } } });
-      await transaction.cashTransaction.create({ data: { shiftId: order.shiftId!, type: "DELIVERY_COLLECTION", amount: input.cashCollected, idempotencyKey: key, notes: `order:${order.id}` } });
-      if (order.totalCashbackEarned.gt(0)) {
-        await transaction.cashbackLedger.create({ data: { retailerId: order.retailerId, orderId: order.id, type: "EARNED", amount: order.totalCashbackEarned } });
-        await transaction.retailerStore.update({ where: { id: order.retailerId }, data: { cashbackBalance: { increment: order.totalCashbackEarned } } });
-      }
-      return { orderId: order.id, status: "DELIVERED_PAID" as const, replayed: false as const };
-    }, { isolationLevel: "Serializable" });
-    securityAudit(request, { action: "DELIVERY_COLLECTION", result: result.replayed ? "REPLAY" : "SUCCESS", actorId: session.user.id, actorRole: session.user.role, resourceType: "Order", resourceId: result.orderId, metadata: { amount: input.cashCollected } });
-    return apiSuccess(result, { request });
+    const { orderId, cashCollected, idempotencyKey, proof } = schema.parse(await readBody(request));
+    const result = await confirmOrderDelivery({ orderId, idempotencyKey, actorId: session.user.id, driverOnly: true, paymentMethod: "CASH", amount: cashCollected, driverProof: proof });
+    securityAudit(request, { action: "DELIVERY_COLLECTION", result: result.replayed ? "REPLAY" : "SUCCESS", actorId: session.user.id, actorRole: session.user.role, resourceType: "Order", resourceId: result.orderId, metadata: { amount: cashCollected } });
+    return apiSuccess({ orderId: result.orderId, status: result.status, replayed: result.replayed }, { request });
   } catch (error) { return apiError(error, request); }
 }
