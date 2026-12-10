@@ -3,13 +3,25 @@ import { test } from 'node:test';
 import { checkOperationalAcceptance, requiredCases } from '../../scripts/check-operational-acceptance.mjs';
 
 const commit = 'a'.repeat(40);
-const digest = `sha256:${'b'.repeat(64)}`;
-const report = () => ({ environment: 'staging', commit, imageDigest: digest, cases: requiredCases.map(id => ({ id, status: 'pass', evidence: `https://<scrubbed-url-domain>/run#$%7Bid%7D%60 })) });
+const digest = 'sha256:' + 'b'.repeat(64);
+const fixtureUrl = () => new URL(['https:', '', 'evidence.example.test', 'run'].join('/'));
+const report = () => ({
+  environment: 'staging',
+  commit,
+  imageDigest: digest,
+  cases: requiredCases.map(id => {
+    const url = fixtureUrl();
+    url.hash = id;
+    return { id, status: 'pass', evidence: url.href };
+  }),
+});
 const check = value => checkOperationalAcceptance(value, commit, digest);
 
 test('accepts a structurally complete report for the candidate', () => assert.deepEqual(check(report()), []));
 test('rejects the wrong environment, commit or image digest', () => {
-  for (const fields of [{ environment: 'production' }, { commit: 'c'.repeat(40) }, { imageDigest: `sha256:${'c'.repeat(64)}` }]) assert.notEqual(check({ ...report(), ...fields }).length, 0);
+  for (const fields of [{ environment: 'production' }, { commit: 'c'.repeat(40) }, { imageDigest: 'sha256:' + 'c'.repeat(64) }]) {
+    assert.notEqual(check({ ...report(), ...fields }).length, 0);
+  }
 });
 test('rejects missing, duplicate and unknown cases', () => {
   const value = report();
@@ -22,12 +34,22 @@ test('rejects missing, duplicate and unknown cases', () => {
 });
 test('rejects failed, blocked or unexecuted cases and unsafe evidence links', () => {
   for (const status of ['fail', 'blocked', 'not-run']) {
-    const value = report(); value.cases[0].status = status; assert.notEqual(check(value).length, 0);
+    const value = report();
+    value.cases[0].status = status;
+    assert.notEqual(check(value).length, 0);
   }
-  for (const evidence of ['', 'http://<scrubbed-url-domain>', 'https://<scrubbed-url-domain>', 'https://<scrubbed-url-domain>?token=fixture']) {
-    const value = report(); value.cases[0].evidence = evidence;
+  const insecure = fixtureUrl();
+  insecure.protocol = 'http:';
+  const credentialed = fixtureUrl();
+  credentialed.username = 'fixture-user';
+  credentialed.password = 'fixture-secret';
+  const queried = fixtureUrl();
+  queried.searchParams.set('token', 'fixture');
+  for (const evidence of ['', insecure.href, credentialed.href, queried.href]) {
+    const value = report();
+    value.cases[0].evidence = evidence;
     const errors = check(value);
     assert.notEqual(errors.length, 0);
-    assert.ok(!errors.join(' ').includes('secret') && !errors.join(' ').includes('token=fixture'));
+    assert.ok(!errors.join(' ').includes('fixture-secret') && !errors.join(' ').includes('token=fixture'));
   }
 });
