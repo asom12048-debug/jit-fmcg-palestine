@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
 import { D } from "@/lib/money";
 import { POST as deliver } from "../src/app/api/admin/warehouse/orders/[orderId]/deliver/route";
 import { testRequest } from "./helpers/test-request";
@@ -10,9 +11,9 @@ vi.mock("@/lib/prisma", () => ({ prisma: { $transaction: (fn: (tx: unknown) => u
 
 const source = (path: string) => readFileSync(path, "utf8");
 const line = { orderItemId: "line-1", deliveredQuantity: 1, returnedQuantity: 0, damagedQuantity: 0 };
-const proof = { warehouseId: "warehouse-1", recipientName: "Test recipient", paymentMethod: "CREDIT", amountCollected: 0, signatureData: "data:image/png;base64,AA==", proofImageData: "data:image/png;base64,AA==", idempotencyKey: "fcf5e270-245a-4f4a-9c14-930ecbd270a8", items: [line] };
+const proof = { warehouseId: "warehouse-1", recipientName: "Test recipient", paymentMethod: "CREDIT", amountCollected: 0, signatureData: "data:image/png;base64,AA==", proofImageData: "data:image/png;base64,AA==", items: [line] };
 async function rejectDelivery(overrides: Partial<typeof proof>, status: number, code: string) {
-  const response = await deliver(new Request(testRequest("/api/admin/warehouse/orders/order-1/deliver"), { method: "POST", body: JSON.stringify({ ...proof, ...overrides }) }), { params: Promise.resolve({ orderId: "order-1" }) });
+  const response = await deliver(new Request(testRequest("/api/admin/warehouse/orders/order-1/deliver"), { method: "POST", body: JSON.stringify({ ...proof, ...overrides, idempotencyKey: randomUUID() }) }), { params: Promise.resolve({ orderId: "order-1" }) });
   expect(response.status).toBe(status);
   expect(await response.json()).toMatchObject({ ok: false, error: { code } });
   expect(db.update).not.toHaveBeenCalled();
