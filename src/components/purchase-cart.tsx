@@ -3,13 +3,24 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { buildCartLines, buildOrderItems, calculateCartTotals, MAX_CART_QUANTITY, parseCart, serializeCart, setCartQuantity, type CartState } from "@/lib/cart";
+import { QuantityStepper } from "./ui/quantity-stepper";
 import "./purchase-cart.css";
 
 type Product = { id: string; name: string; unitSize: string; wholesalePrice: string; netPrice: string; cashbackPercentage: string };
 type Insights = { wallet: string; remainingDailySpend: string };
+type OrderError = { code?: string; message?: string };
 const cartKey = "jit-retailer-cart";
 const ils = new Intl.NumberFormat("ar-PS", { style: "currency", currency: "ILS" });
 const money = (value: number) => ils.format(value);
+
+function checkoutError(response: Response | null, error?: OrderError) {
+  if (!response) return "انقطع الاتصال قبل التحقق من الطلب. أعد المحاولة بنفس السلة، ولن يُنشأ طلب مكرر.";
+  if (response.status === 401 || response.status === 403) return "انتهت صلاحية الجلسة أو لا تملك صلاحية الإرسال. سجّل الدخول ثم أعد المحاولة.";
+  if (response.status === 409) return error?.message ?? "تغيّرت بيانات أحد الأصناف. راجع السلة والأسعار ثم أعد المحاولة.";
+  if (response.status === 422 || response.status === 400) return error?.message ?? "تعذر التحقق من بيانات السلة أو الرصيد. راجع الكميات وحد الإنفاق.";
+  if (response.status >= 500) return "خدمة الطلبات غير متاحة مؤقتًا. أعد المحاولة بنفس السلة بعد قليل.";
+  return error?.message ?? "تعذر تأكيد الطلب. أعد المحاولة بنفس السلة.";
+}
 
 export function PurchaseCart({ products, scope }: { products: Product[]; scope: string }) {
   const [cart, setCart] = useState<CartState | null>(null);
@@ -23,8 +34,7 @@ export function PurchaseCart({ products, scope }: { products: Product[]; scope: 
   const attemptKey = `hasad-checkout-attempt:${scope}`;
 
   useEffect(() => {
-    try { setCart(parseCart(localStorage.getItem(cartKey))); }
-    catch { setError("تعذر قراءة السلة من هذا المتصفح."); }
+    try { setCart(parseCart(localStorage.getItem(cartKey))); } catch { setError("تعذر قراءة السلة من هذا المتصفح."); }
     function sync(event: StorageEvent) { if (event.key === cartKey || event.key === null) setCart(parseCart(event.newValue)); }
     window.addEventListener("storage", sync);
     const controller = new AbortController();
@@ -46,38 +56,37 @@ export function PurchaseCart({ products, scope }: { products: Product[]; scope: 
   const overLimit = insights !== null && payable > Number(insights.remainingDailySpend);
 
   function save(next: CartState) {
-    try { localStorage.setItem(cartKey, serializeCart(next)); setCart(next); return true; }
+    try { localStorage.setItem(cartKey, serializeCart(next)); setCart(next); setError(""); return true; }
     catch { setError("تعذر حفظ السلة في هذا المتصفح."); return false; }
   }
 
   async function submit() {
     if (locked.current || !lines.length || unavailable.length || !insights || overLimit) return;
-    locked.current = true;
-    setBusy(true);
-    setError("");
+    locked.current = true; setBusy(true); setError("");
+    let response: Response | null = null;
     try {
       const items = buildOrderItems(Object.fromEntries(lines.map(line => [line.id, line.quantity]))).sort((a, b) => a.productId.localeCompare(b.productId));
       const signature = JSON.stringify({ items, redeemCashback: useCredit });
       let saved: { signature: string; key: string } | null = null;
-      try { saved = JSON.parse(sessionStorage.getItem(attemptKey) ?? "null"); } catch { /* Keep the in-memory attempt. */ }
+      try { saved = JSON.parse(sessionStorage.getItem(attemptKey) ?? "null"); } catch { /* use memory */ }
       const previous = attempt.current ?? saved;
       const idempotencyKey = previous?.signature === signature && typeof previous.key === "string" ? previous.key : crypto.randomUUID();
       attempt.current = { signature, key: idempotencyKey };
-      try { sessionStorage.setItem(attemptKey, JSON.stringify(attempt.current)); } catch { /* Same-page retries still reuse the key. */ }
-      const response = await fetch("/api/orders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ items, redeemCashback: useCredit, idempotencyKey }) });
-      const body = await response.json();
-      if (!response.ok || !body.ok) { setError(body.error?.message ?? "تعذر تأكيد الطلب. حاول مرة أخرى بنفس السلة."); return; }
+      try { sessionStorage.setItem(attemptKey, JSON.stringify(attempt.current)); } catch { /* same-page retry remains safe */ }
+      response = await fetch("/api/orders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ items, redeemCashback: useCredit, idempotencyKey }) });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || !body.ok) { setError(checkoutError(response, body.error)); return; }
       if (typeof body.data?.order?.id !== "string") throw new Error("missing order id");
       setOrderId(body.data.order.id);
       const current = parseCart(localStorage.getItem(cartKey));
       if (serializeCart(current) === serializeCart(cart ?? {})) save({});
       attempt.current = null;
-      try { sessionStorage.removeItem(attemptKey); } catch { /* The order is already confirmed. */ }
-    } catch { setError("تعذر التحقق من نتيجة الإرسال. أعد المحاولة بنفس السلة للتحقق من الطلب."); }
+      try { sessionStorage.removeItem(attemptKey); } catch { /* confirmed */ }
+    } catch { setError(checkoutError(response)); }
     finally { locked.current = false; setBusy(false); }
   }
 
-  return <section className="card hasad-sheet hasad-purchase" aria-labelledby="purchase-title">
+  return <section className="card hasad-sheet hasad-purchase" aria-labelledby="purchase-title" aria-busy={busy}>
     <div className="section-header"><div><p className="eyebrow">مراجعة قبل الإرسال</p><h1 id="purchase-title">طلب التوريد</h1></div><Link href="/retailer/catalog">متابعة التسوق</Link></div>
     {orderId ? <div role="status"><strong>تم تأكيد الطلب.</strong> <Link href={`/retailer/orders/${encodeURIComponent(orderId)}`}>عرض تفاصيل الطلب</Link></div> : <>
       {error && <p className="inline-alert danger" role="alert">{error}</p>}
@@ -85,12 +94,12 @@ export function PurchaseCart({ products, scope }: { products: Product[]; scope: 
         {unavailable.length > 0 && <div className="inline-alert warning"><p>في السلة {unavailable.length} صنف غير متاح حاليًا.</p><button type="button" className="btn btn-secondary" disabled={busy} onClick={() => save(Object.fromEntries(lines.map(line => [line.id, line.quantity])))}>إزالة الأصناف غير المتاحة</button></div>}
         {!lines.length ? <p>سلة الطلب فارغة. اختَر الأصناف من الكتالوج.</p> : <>
           <div className="hasad-table-wrap" tabIndex={0} role="region" aria-label="أصناف سلة الطلب"><table className="hasad-table"><thead><tr><th scope="col">الصنف</th><th scope="col">السعر الصافي</th><th scope="col">الكمية</th><th scope="col">الإجمالي</th><th scope="col">الإجراءات</th></tr></thead><tbody>{lines.map(line => <tr key={line.id}>
-            <th scope="row">{line.name}<small>{line.unitSize}</small></th><td>{money(Number(line.netPrice))}</td><td><div className="hasad-cart-quantity"><button type="button" disabled={busy} aria-label={`إنقاص كمية ${line.name}`} onClick={() => save(setCartQuantity(cart, line.id, line.quantity - 1))}>−</button><output>{line.quantity}</output><button type="button" disabled={busy || line.quantity >= MAX_CART_QUANTITY} aria-label={`زيادة كمية ${line.name}`} onClick={() => save(setCartQuantity(cart, line.id, line.quantity + 1))}>+</button></div></td><td>{money(Number(line.netPrice) * line.quantity)}</td><td><button type="button" disabled={busy} aria-label={`إزالة ${line.name}`} onClick={() => save(setCartQuantity(cart, line.id, 0))}>إزالة</button></td>
+            <th scope="row">{line.name}<small>{line.unitSize}</small></th><td data-label="السعر الصافي">{money(Number(line.netPrice))}</td><td data-label="الكمية"><QuantityStepper value={line.quantity} label={line.name} disabled={busy} max={MAX_CART_QUANTITY} onChange={value => save(setCartQuantity(cart, line.id, value))}/></td><td data-label="الإجمالي">{money(Number(line.netPrice) * line.quantity)}</td><td data-label="الإجراءات"><button type="button" disabled={busy} aria-label={`إزالة ${line.name}`} onClick={() => save(setCartQuantity(cart, line.id, 0))}>إزالة</button></td>
           </tr>)}</tbody></table></div>
           <div className="hasad-cart-footer"><div className="hasad-cart-credit"><label><input type="checkbox" checked={useCredit} disabled={!wallet || busy} onChange={event => setRedeem(event.target.checked)} /> استخدام رصيد الشراء</label><p>الرصيد المتاح: {insights ? money(wallet) : "غير متاح"}</p><Link href="/retailer/rewards">عرض محفظة المكافآت</Link></div>
-          <dl className="hasad-cart-totals"><dt>قبل الخصم</dt><dd>{money(subtotal)}</dd><dt>التوفير</dt><dd>{money(savings)}</dd><dt>الإجمالي بعد الخصم</dt><dd>{money(total)}</dd><dt>رصيد مستخدم</dt><dd>{money(credit)}</dd><dt>مكافآت متوقعة</dt><dd>{money(cashback)}</dd><dt className="hasad-cart-payable">المبلغ المتوقع عند التسليم</dt><dd className="hasad-cart-payable">{money(payable)}</dd></dl></div>
-          {overLimit && <p role="alert">المبلغ المتوقع عند التسليم يتجاوز حد الإنفاق المتبقي اليوم.</p>}
-          <button className="btn btn-primary hasad-cart-submit" type="button" disabled={busy || !insights || overLimit || unavailable.length > 0} onClick={() => void submit()}>{busy ? "جارٍ تأكيد الطلب…" : "تأكيد الطلب"}</button><p>الخادم يتحقق من الأسعار والرصيد والحد اليومي وقت التأكيد.</p>
+          <dl className="hasad-cart-totals"><dt>قبل الخصم</dt><dd>{money(subtotal)}</dd><dt>التوفير</dt><dd>{money(savings)}</dd><dt>الإجمالي بعد الخصم</dt><dd>{money(total)}</dd><dt>رصيد مستخدم</dt><dd>{money(credit)}</dd><dt>مكافآت متوقعة</dt><dd>{money(cashback)}</dd><dt className="hasad-cart-payable">المبلغ عند التسليم</dt><dd className="hasad-cart-payable">{money(payable)}</dd></dl></div>
+          {overLimit && <p className="inline-alert danger" role="alert">المبلغ عند التسليم يتجاوز حد الإنفاق المتبقي اليوم. خفّض الكميات أو استخدم رصيد الشراء.</p>}
+          <div className="hasad-checkout-sticky"><div className="hasad-checkout-total"><span>المبلغ النهائي المتوقع</span><strong>{money(payable)}</strong><p className="hasad-submit-note">يتم التحقق من السعر والرصيد لحظة التأكيد.</p></div><button className="btn btn-primary hasad-cart-submit" type="button" disabled={busy || !insights || overLimit || unavailable.length > 0} onClick={() => void submit()}>{busy ? "جارٍ تأكيد الطلب…" : "تأكيد وإرسال الطلب"}</button></div>
         </>}
       </>}
     </>}
