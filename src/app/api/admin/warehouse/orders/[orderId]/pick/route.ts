@@ -20,7 +20,8 @@ export async function POST(request: Request, context: { params: Promise<{ orderI
       if (!fulfillment || fulfillment.warehouseId !== input.warehouseId) throw new HttpError(404, "FULFILLMENT_NOT_FOUND");
       if (fulfillment.status === "PICKED") return { fulfillment, replayed: true as const };
       if (fulfillment.status !== "RESERVED" && fulfillment.status !== "PICKING") throw new HttpError(409, "INVALID_STATE");
-      await transaction.orderFulfillment.updateMany({ where: { id: fulfillment.id, warehouseId: input.warehouseId, status: { in: ["RESERVED", "PICKING"] } }, data: { status: "PICKING" } });
+      const started = await transaction.orderFulfillment.updateMany({ where: { id: fulfillment.id, warehouseId: input.warehouseId, status: fulfillment.status }, data: { status: "PICKING" } });
+      if (started.count !== 1) throw new HttpError(409, "PICK_STATE_CHANGED");
       for (const [index, allocation] of fulfillment.allocations.entries()) {
         const remaining = allocation.reservedQuantity - allocation.pickedQuantity;
         if (remaining <= 0) continue;
@@ -36,8 +37,9 @@ export async function POST(request: Request, context: { params: Promise<{ orderI
           { warehouseId: input.warehouseId, locationId: allocation.locationId, productId: allocation.productId, lotId: allocation.lotId, type: "PICK", bucket: "PICKED", quantity: remaining, balanceBefore: destination.previousQuantity, balanceAfter: destination.previousQuantity + remaining, referenceType: "ORDER", referenceId: orderId, idempotencyKey: `${input.idempotencyKey}:in:${index}`, actorId: session.user.id, reason: "تجهيز طلب" },
         ] });
       }
-      const completed = await transaction.orderFulfillment.update({ where: { id: fulfillment.id }, data: { status: "PICKED", pickedById: session.user.id, pickedAt: new Date() }, select: { id: true, status: true } });
-      return { fulfillment: completed, replayed: false as const };
+      const completed = await transaction.orderFulfillment.updateMany({ where: { id: fulfillment.id, warehouseId: input.warehouseId, status: "PICKING" }, data: { status: "PICKED", pickedById: session.user.id, pickedAt: new Date() } });
+      if (completed.count !== 1) throw new HttpError(409, "PICK_STATE_CHANGED");
+      return { fulfillment: { id: fulfillment.id, status: "PICKED" as const }, replayed: false as const };
     }, { isolationLevel: "Serializable" });
     return apiSuccess({ id: result.fulfillment.id, status: result.fulfillment.status, replayed: result.replayed }, { request });
   } catch (error) { return apiError(error, request); }
