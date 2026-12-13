@@ -24,6 +24,9 @@ app_host="127.0.0.1"
 app_port="3100"
 # The canonical origin is metadata only; browser requests stay on the local app.
 canonical_origin="$(node -p 'new URL("https:catalog.example.test").origin')"
+# Isolated test-only secret. It is scoped to this disposable local harness and is
+# supplied explicitly so fail-closed credential versioning can create sessions.
+e2e_auth_secret="e2e-local-auth-secret-not-for-production-2026"
 app_pid=""
 
 compose() {
@@ -71,7 +74,7 @@ DATABASE_URL="$database_url" node --input-type=module -e '
 
 DATABASE_URL="$database_url" npm run db:deploy
 DATABASE_URL="$database_url" ALLOW_DEMO_SEED=true DEMO_SEED_PASSWORD="ci-e2e-demo-password" npm run db:seed
-DATABASE_URL="$database_url" PUBLIC_SITE_URL="$canonical_origin" PLAYWRIGHT_E2E=1 npm run dev -- --hostname "$app_host" --port "$app_port" &
+DATABASE_URL="$database_url" PUBLIC_SITE_URL="$canonical_origin" AUTH_SECRET="$e2e_auth_secret" AUTH_TRUST_HOST=true PLAYWRIGHT_E2E=1 npm run dev -- --hostname "$app_host" --port "$app_port" &
 app_pid=$!
 
 attempt=0
@@ -88,5 +91,5 @@ until curl --proto http --fail --silent --output /dev/null --max-time 5 "$app_ho
   sleep 2
 done
 
-DATABASE_URL="$database_url" PUBLIC_SITE_URL="$canonical_origin" RUN_DB_E2E=true PLAYWRIGHT_E2E=1 \
+DATABASE_URL="$database_url" PUBLIC_SITE_URL="$canonical_origin" AUTH_SECRET="$e2e_auth_secret" AUTH_TRUST_HOST=true RUN_DB_E2E=true PLAYWRIGHT_E2E=1 \
   node_modules/.bin/playwright test tests/e2e/product-sitemap.spec.ts tests/e2e/postgres-retailer.spec.ts --workers=1
