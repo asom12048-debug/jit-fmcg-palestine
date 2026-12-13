@@ -5,15 +5,16 @@ import { D } from "@/lib/money";
 import { POST as deliver } from "../src/app/api/admin/warehouse/orders/[orderId]/deliver/route";
 import { testRequest } from "./helpers/test-request";
 
+const ids = { order: "ck1234567890123456789012", line: "ck2234567890123456789012", line2: "ck3234567890123456789012", warehouse: "ck4234567890123456789012", warehouse2: "ck5234567890123456789012", shift: "ck6234567890123456789012", driver: "ck7234567890123456789012", store: "ck8234567890123456789012" };
 const db = vi.hoisted(() => ({ order: vi.fn(), fulfillment: vi.fn(), stop: vi.fn(), cash: vi.fn(), query: vi.fn(), update: vi.fn() }));
 vi.mock("@/auth", () => ({ auth: async () => ({ user: { id: "admin", role: "ADMIN" } }) }));
 vi.mock("@/lib/prisma", () => ({ prisma: { $transaction: (fn: (tx: unknown) => unknown) => fn({ order: { findUnique: db.order, updateMany: db.update }, orderFulfillment: { findUnique: db.fulfillment }, deliveryStop: { findUnique: db.stop }, cashTransaction: { findUnique: db.cash }, $queryRaw: db.query }) } }));
 
 const source = (path: string) => readFileSync(path, "utf8");
-const line = { orderItemId: "line-1", deliveredQuantity: 1, returnedQuantity: 0, damagedQuantity: 0 };
-const proof = { warehouseId: "warehouse-1", recipientName: "Test recipient", paymentMethod: "CREDIT", amountCollected: 0, signatureData: "data:image/png;base64,AA==", proofImageData: "data:image/png;base64,AA==", items: [line] };
+const line = { orderItemId: ids.line, deliveredQuantity: 1, returnedQuantity: 0, damagedQuantity: 0 };
+const proof = { warehouseId: ids.warehouse, recipientName: "Test recipient", paymentMethod: "CREDIT", amountCollected: 0, signatureData: "data:image/png;base64,AA==", proofImageData: "data:image/png;base64,AA==", items: [line] };
 async function rejectDelivery(overrides: Partial<typeof proof>, status: number, code: string) {
-  const response = await deliver(new Request(testRequest("/api/admin/warehouse/orders/order-1/deliver"), { method: "POST", body: JSON.stringify({ ...proof, ...overrides, idempotencyKey: randomUUID() }) }), { params: Promise.resolve({ orderId: "order-1" }) });
+  const response = await deliver(new Request(testRequest(`/api/admin/warehouse/orders/${ids.order}/deliver`), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...proof, ...overrides, idempotencyKey: randomUUID() }) }), { params: Promise.resolve({ orderId: ids.order }) });
   expect(response.status).toBe(status);
   expect(await response.json()).toMatchObject({ ok: false, error: { code } });
   expect(db.update).not.toHaveBeenCalled();
@@ -21,9 +22,9 @@ async function rejectDelivery(overrides: Partial<typeof proof>, status: number, 
 
 beforeEach(() => {
   vi.resetAllMocks();
-  db.order.mockResolvedValue({ id: "order-1", shiftId: "shift-1", shift: { driverId: "driver-1", status: "OPEN" }, status: "LOADED_ON_VEHICLE", retailerId: "store-1", finalPayableCod: D(50), retailer: { creditLimit: D(100) } });
-  db.fulfillment.mockResolvedValue({ warehouseId: "warehouse-1", status: "LOADED" });
-  db.stop.mockResolvedValue({ run: { driverId: "driver-1", warehouseId: "warehouse-1" }, deliveredItems: [{ orderItemId: "line-1", loadedQuantity: 1 }] });
+  db.order.mockResolvedValue({ id: ids.order, shiftId: ids.shift, shift: { driverId: ids.driver, status: "OPEN" }, status: "LOADED_ON_VEHICLE", retailerId: ids.store, finalPayableCod: D(50), retailer: { creditLimit: D(100) } });
+  db.fulfillment.mockResolvedValue({ warehouseId: ids.warehouse, status: "LOADED" });
+  db.stop.mockResolvedValue({ run: { driverId: ids.driver, warehouseId: ids.warehouse }, deliveredItems: [{ orderItemId: ids.line, loadedQuantity: 1 }] });
   db.cash.mockResolvedValue(null);
   db.query.mockResolvedValue([{ outstanding: D(60) }]);
 });
@@ -50,15 +51,15 @@ describe("API security regressions", () => {
 
   it("rejects a mismatched warehouse before delivery and retains the load guard", async () => {
     expect(source("src/app/api/admin/warehouse/orders/[orderId]/load/route.ts")).toContain("warehouseId: input.warehouseId");
-    await rejectDelivery({ warehouseId: "warehouse-2" }, 409, "DELIVERY_LINK_MISMATCH");
+    await rejectDelivery({ warehouseId: ids.warehouse2 }, 409, "DELIVERY_LINK_MISMATCH");
   });
 
   it("validates payment and rejects duplicate or extra delivery lines", async () => {
     await rejectDelivery({ amountCollected: 1 }, 400, "INVALID_COLLECTED_AMOUNT");
-    db.stop.mockResolvedValueOnce({ run: { driverId: "driver-1", warehouseId: "warehouse-1" }, deliveredItems: [{ orderItemId: "line-1", loadedQuantity: 1 }, { orderItemId: "line-2", loadedQuantity: 1 }] });
-    await rejectDelivery({ items: [line, line] }, 409, "FULL_DELIVERY_REQUIRED");
-    await rejectDelivery({ items: [line, { ...line, orderItemId: "extra" }] }, 409, "FULL_DELIVERY_REQUIRED");
-    await rejectDelivery({ items: [{ ...line, orderItemId: "wrong" }] }, 409, "FULL_DELIVERY_REQUIRED");
+    db.stop.mockResolvedValueOnce({ run: { driverId: ids.driver, warehouseId: ids.warehouse }, deliveredItems: [{ orderItemId: ids.line, loadedQuantity: 1 }, { orderItemId: ids.line2, loadedQuantity: 1 }] });
+    await rejectDelivery({ items: [line, line] }, 400, "DUPLICATE_ORDER_ITEM");
+    await rejectDelivery({ items: [line, { ...line, orderItemId: ids.line2 }] }, 409, "FULL_DELIVERY_REQUIRED");
+    await rejectDelivery({ items: [{ ...line, orderItemId: ids.line2 }] }, 409, "FULL_DELIVERY_REQUIRED");
   });
 
   it("protects retailer APIs in middleware", () => { expect(source("middleware.ts")).toContain('"/api/retailer/:path*"'); });
