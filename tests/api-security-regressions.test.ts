@@ -31,15 +31,22 @@ beforeEach(() => {
 describe("API security regressions", () => {
   it("scopes order idempotency replay to the authenticated retailer and original cashback intent", () => {
     const code = source("src/app/api/orders/route.ts");
-    expect(code).toContain("existing.retailerId !== store.id");
-    expect(code).toContain("existing.redeemCashbackRequested !== input.redeemCashback");
+    expect(code).toContain("existingIntent.retailerId !== store.id");
+    expect(code).toContain("existingIntent.redeemCashbackRequested !== input.redeemCashback");
     expect(code).toContain("redeemCashbackRequested: input.redeemCashback");
     expect(code).toContain("IDEMPOTENCY_KEY_CONFLICT");
   });
 
-  it("rejects credit beyond the available limit", async () => {
-    await rejectDelivery({}, 422, "CREDIT_LIMIT_EXCEEDED");
+  it("uses explicit order DTO allowlists and excludes internal fields", () => {
+    const code = source("src/app/api/orders/route.ts");
+    expect(code).toContain("satisfies Prisma.OrderSelect");
+    expect(code).toContain("select: orderSelect");
+    expect(code).not.toContain("include: { retailer: true");
+    expect(code).not.toContain("return { ...order");
+    expect(code).not.toContain('requireRole(["RETAILER", "ADMIN", "ACCOUNTANT"])');
   });
+
+  it("rejects credit beyond the available limit", async () => { await rejectDelivery({}, 422, "CREDIT_LIMIT_EXCEEDED"); });
 
   it("rejects a mismatched warehouse before delivery and retains the load guard", async () => {
     expect(source("src/app/api/admin/warehouse/orders/[orderId]/load/route.ts")).toContain("warehouseId: input.warehouseId");
@@ -54,12 +61,11 @@ describe("API security regressions", () => {
     await rejectDelivery({ items: [{ ...line, orderItemId: "wrong" }] }, 409, "FULL_DELIVERY_REQUIRED");
   });
 
-  it("protects retailer APIs in middleware", () => {
-    expect(source("middleware.ts")).toContain('"/api/retailer/:path*"');
-  });
+  it("protects retailer APIs in middleware", () => { expect(source("middleware.ts")).toContain('"/api/retailer/:path*"'); });
 
   it("uses strict bounded schemas for high-risk mutations", () => {
     for (const path of ["src/app/api/driver/assign-shift/route.ts", "src/app/api/driver/atm-deposit/route.ts", "src/app/api/accountant/zero-out-shift/route.ts"]) expect(source(path)).toContain(".strict()");
     expect(source("src/app/api/driver/assign-shift/route.ts")).toContain(".max(100)");
+    expect(source("src/app/api/driver/atm-deposit/route.ts")).toContain(".max(1_000_000)");
   });
 });
