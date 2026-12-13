@@ -96,7 +96,7 @@ jobs:
         run: npm run test:coverage:threshold-failure
       - name: Upload Prisma fingerprint coverage
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: prisma-fingerprint-coverage-${{ github.job }}
           path: coverage/prisma-fingerprint
