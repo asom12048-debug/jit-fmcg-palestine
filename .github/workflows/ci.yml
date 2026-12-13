@@ -57,6 +57,8 @@ jobs:
           package-manager-cache: false
       - name: Install dependencies
         run: npm ci --prefer-offline --no-audit --no-fund
+      - name: ESLint gate
+        run: npm run lint:gate
       - name: Test Prisma Client fingerprint with coverage
         run: npm run test:coverage:prisma-fingerprint
       - name: Verify coverage threshold failure is enforced
