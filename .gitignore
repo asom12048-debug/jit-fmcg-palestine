@@ -7,3 +7,5 @@ src/generated/prisma
 .npm-cache/
 npm-cache-offline.tgz
 npm-cache-offline.sha256
+coverage/
+tsconfig.tsbuildinfo

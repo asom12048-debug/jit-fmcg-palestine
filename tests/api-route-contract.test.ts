@@ -13,7 +13,7 @@ function routeFiles(directory: string): string[] {
 
 describe("API route response contract", () => {
   for (const file of routeFiles(apiRoot)) {
-    const path = relative(process.cwd(), file);
+    const path = relative(process.cwd(), file).replaceAll("\\", "/");
     if (path.includes("/auth/[...nextauth]/")) continue;
 
     it(`${path} يمرر معرف التتبع أو يستخدم عقد الاستجابة الموحد`, () => {
