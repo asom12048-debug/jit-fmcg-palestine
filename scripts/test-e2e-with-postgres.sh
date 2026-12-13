@@ -18,30 +18,16 @@ if [ ! -x node_modules/.bin/playwright ]; then
   exit 127
 fi
 
-project_name="jit-fmcg-e2e-$$"
+project_name="jit-fmcg-e2e-${GITHUB_RUN_ID:-$$}-${GITHUB_RUN_ATTEMPT:-1}"
 compose_file="docker-compose.e2e.yml"
-postgres_port="${JIT_E2E_POSTGRES_PORT:-55432}"
-database_url="postgresql://postgres:postgres@127.0.0.1:${postgres_port}/jit_fmcg_e2e?schema=public"
 app_host="127.0.0.1"
 app_port="3100"
 # The canonical origin is metadata only; browser requests stay on the local app.
 canonical_origin="$(node -p 'new URL("https:catalog.example.test").origin')"
 app_pid=""
 
-validate_database_url() {
-  DATABASE_URL="$database_url" node --input-type=module -e '
-    const url = new URL(process.env.DATABASE_URL);
-    const localHosts = new Set(["127.0.0.1", "localhost", "::1"]);
-    const database = url.pathname.replace(/^\//, "");
-    if (url.protocol !== "postgresql:" || !localHosts.has(url.hostname) || database !== "jit_fmcg_e2e") {
-      console.error("Refusing to run: DATABASE_URL must target local jit_fmcg_e2e only.");
-      process.exit(1);
-    }
-  '
-}
-
 compose() {
-  JIT_E2E_POSTGRES_PORT="$postgres_port" docker compose -p "$project_name" -f "$compose_file" "$@"
+  docker compose -p "$project_name" -f "$compose_file" "$@"
 }
 
 cleanup() {
@@ -53,7 +39,6 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-validate_database_url
 compose up -d postgres-e2e
 attempt=0
 until compose exec -T postgres-e2e pg_isready -U postgres -d jit_fmcg_e2e >/dev/null 2>&1; do
@@ -64,6 +49,25 @@ until compose exec -T postgres-e2e pg_isready -U postgres -d jit_fmcg_e2e >/dev/
   fi
   sleep 2
 done
+
+postgres_port="$(compose port postgres-e2e 5432 | sed -E 's/.*:([0-9]+)$/\1/' | tail -n 1)"
+case "$postgres_port" in
+  ''|*[!0-9]*)
+    echo "Could not determine the isolated PostgreSQL host port." >&2
+    exit 1
+    ;;
+esac
+database_url="postgresql://postgres:postgres@127.0.0.1:${postgres_port}/jit_fmcg_e2e?schema=public"
+
+DATABASE_URL="$database_url" node --input-type=module -e '
+  const url = new URL(process.env.DATABASE_URL);
+  const localHosts = new Set(["127.0.0.1", "localhost", "::1"]);
+  const database = url.pathname.replace(/^\//, "");
+  if (url.protocol !== "postgresql:" || !localHosts.has(url.hostname) || database !== "jit_fmcg_e2e") {
+    console.error("Refusing to run: DATABASE_URL must target local jit_fmcg_e2e only.");
+    process.exit(1);
+  }
+'
 
 DATABASE_URL="$database_url" npm run db:deploy
 DATABASE_URL="$database_url" ALLOW_DEMO_SEED=true DEMO_SEED_PASSWORD="ci-e2e-demo-password" npm run db:seed
