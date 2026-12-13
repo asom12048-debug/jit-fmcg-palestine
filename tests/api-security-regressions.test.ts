@@ -54,13 +54,33 @@ describe("API security regressions", () => {
     await rejectDelivery({ warehouseId: ids.warehouse2 }, 409, "DELIVERY_LINK_MISMATCH");
   });
 
-  it("validates payment and rejects duplicate or extra delivery lines", async () => {
-    await rejectDelivery({ amountCollected: 1 }, 400, "INVALID_COLLECTED_AMOUNT");
-    db.stop.mockResolvedValueOnce({ run: { driverId: ids.driver, warehouseId: ids.warehouse }, deliveredItems: [{ orderItemId: ids.line, loadedQuantity: 1 }, { orderItemId: ids.line2, loadedQuantity: 1 }] });
-    await rejectDelivery({ items: [line, line] }, 400, "DUPLICATE_ORDER_ITEM");
-    await rejectDelivery({ items: [line, { ...line, orderItemId: ids.line2 }] }, 409, "FULL_DELIVERY_REQUIRED");
-    await rejectDelivery({ items: [{ ...line, orderItemId: ids.line2 }] }, 409, "FULL_DELIVERY_REQUIRED");
-  });
+it("validates payment and rejects duplicate or extra delivery lines", async () => {
+  await rejectDelivery(
+    { amountCollected: 1 },
+    400,
+    "INVALID_COLLECTED_AMOUNT"
+  );
+
+  db.query.mockResolvedValue([{ outstanding: D(0) }]);
+
+  await rejectDelivery(
+    { items: [line, line] },
+    400,
+    "DUPLICATE_ORDER_ITEM"
+  );
+
+  await rejectDelivery(
+    { items: [line, { ...line, orderItemId: ids.line2 }] },
+    409,
+    "FULL_DELIVERY_REQUIRED"
+  );
+
+  await rejectDelivery(
+    { items: [{ ...line, orderItemId: ids.line2 }] },
+    409,
+    "FULL_DELIVERY_REQUIRED"
+  );
+});
 
   it("protects retailer APIs in middleware", () => { expect(source("middleware.ts")).toContain('"/api/retailer/:path*"'); });
 
