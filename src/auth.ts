@@ -21,7 +21,7 @@ const email = z.string().email();
 const credentialsSchema = z.object({
   email: z.string().trim().min(1).max(254),
   password: z.string().min(6).max(1024),
-}).strict();
+});
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
@@ -42,6 +42,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     },
   },
   providers: [Credentials({ credentials: { email: {}, password: {} }, async authorize(raw) {
+    // Auth.js may add callback metadata to the credentials payload. Zod strips
+    // unknown keys by default while the allowlisted fields remain fully validated.
     const parsed = credentialsSchema.safeParse(raw); if (!parsed.success) return null;
     const identifier = parsed.data.email.toLowerCase();
     const phone = normalizeRetailerPhone(identifier);
