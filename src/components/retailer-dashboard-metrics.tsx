@@ -15,12 +15,15 @@ export async function RetailerDashboardMetrics({ ownerId }: { ownerId: string })
     prisma.order.count({ where: { retailerId: store.id, status: "PENDING_PROCUREMENT" } }),
     prisma.order.aggregate({ where: { retailerId: store.id, status: "DELIVERED_PAID" }, _sum: { subtotalAmount: true } }),
   ]);
+  const secondary = [
+    { label: "مشتريات مسلّمة", value: nis(D(paid._sum.subtotalAmount ?? 0)), active: D(paid._sum.subtotalAmount ?? 0).gt(0), Icon: ChartIcon },
+    { label: "مكافآت لم تُحوَّل", value: nis(store.cashbackBalance.sub(credit)), active: store.cashbackBalance.sub(credit).gt(0), Icon: SparkIcon },
+    { label: "طلبات الشهر", value: monthOrders, active: monthOrders > 0, Icon: ReceiptIcon },
+  ].filter(card => card.active);
   const cards = [
-    { label: "مشتريات الطلبات المسلّمة", value: nis(D(paid._sum.subtotalAmount ?? 0)), Icon: ChartIcon },
-    { label: "مكافآت لم تُحوّل", value: nis(store.cashbackBalance.sub(credit)), Icon: SparkIcon },
-    { label: "رصيد الشراء", value: nis(credit), Icon: BoxIcon },
-    { label: "طلبات هذا الشهر", value: monthOrders, Icon: ReceiptIcon },
-    { label: "طلبات بانتظار التوريد", value: pending, Icon: TruckIcon },
+    { label: "رصيد الشراء", value: nis(credit), Icon: BoxIcon, primary: true },
+    { label: "قيد التوريد", value: pending, Icon: TruckIcon, primary: true },
+    ...secondary.map(card => ({ ...card, primary: false })),
   ];
-  return <section className="hasad-dashboard-metrics" aria-labelledby="account-metrics"><h2 id="account-metrics">ملخّص {store.shopName}</h2><dl>{cards.map(({ label, value, Icon }) => <div key={label}><dt><Icon aria-hidden="true" />{label}</dt><dd>{value}</dd></div>)}</dl></section>;
+  return <section className="hasad-dashboard-metrics" aria-labelledby="account-metrics"><div className="metrics-heading"><div><p className="eyebrow">حالة الحساب</p><h2 id="account-metrics">ملخّص {store.shopName}</h2></div><small>تظهر المؤشرات الإضافية عند وجود نشاط فعلي.</small></div><dl>{cards.map(({ label, value, Icon, primary }) => <div key={label} data-primary={primary}><dt><Icon aria-hidden="true" />{label}</dt><dd>{value}</dd></div>)}</dl></section>;
 }
