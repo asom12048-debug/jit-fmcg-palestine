@@ -28,7 +28,8 @@ export async function POST(request: Request) {
     const result = await prisma.$transaction(async transaction => {
       const existing = await transaction.goodsReceipt.findUnique({ where: { idempotencyKey: input.idempotencyKey }, select: receiptResult });
       if (existing) {
-        const recorded = existing.items.map(item => ({ productId: item.productId, lotNumber: item.lot.lotNumber, expiresAt: item.lot.expiresAt?.toISOString() ?? null, acceptedQuantity: item.acceptedQuantity, rejectedQuantity: item.rejectedQuantity, unitCost: item.unitCost.toString() })).sort((a,b) => `${a.productId}\0${a.lotNumber}`.localeCompare(`${b.productId}\0${b.lotNumber}`));
+        if (existing.items.some(item => item.lot === null)) throw new HttpError(409, "IDEMPOTENCY_KEY_CONFLICT");
+        const recorded = existing.items.map(item => ({ productId: item.productId, lotNumber: item.lot!.lotNumber, expiresAt: item.lot!.expiresAt?.toISOString() ?? null, acceptedQuantity: item.acceptedQuantity, rejectedQuantity: item.rejectedQuantity, unitCost: item.unitCost.toString() })).sort((a,b) => `${a.productId}\0${a.lotNumber}`.localeCompare(`${b.productId}\0${b.lotNumber}`));
         const requested = input.lines.map(line => ({ productId: line.productId, lotNumber: line.lotNumber, expiresAt: line.expiresAt ?? null, acceptedQuantity: line.acceptedQuantity, rejectedQuantity: line.rejectedQuantity, unitCost: line.unitCost.toFixed(2) })).sort((a,b) => `${a.productId}\0${a.lotNumber}`.localeCompare(`${b.productId}\0${b.lotNumber}`));
         if (existing.warehouseId !== input.warehouseId || existing.receivingLocationId !== input.receivingLocationId || existing.purchaseOrder.supplierId !== input.supplierId || existing.supplierDocumentNumber !== input.supplierDocumentNumber || JSON.stringify(recorded) !== JSON.stringify(requested)) throw new HttpError(409, "IDEMPOTENCY_KEY_CONFLICT");
         return { receipt: existing, replayed: true as const };
