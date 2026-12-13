@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { CatalogImage } from "@/components/catalog-product-media";
 import { demandFilters, loadAdminShopProfile } from "@/lib/admin-shop-demand";
 import type { ShopDashboardParams } from "@/lib/field-shop-dashboard";
+import { googleMapsDirectionsUrl } from "@/lib/google-maps-url";
 import { nis } from "@/lib/money";
 import { formatDate, orderStatusLabel } from "@/lib/presentation";
 import "@/components/admin-shop-operations.css";
@@ -15,13 +16,7 @@ export default async function AdminShopProfilePage({ params, searchParams }: { p
  const { shop, orders, total, totalSales, hasNext } = data;
  const path = `/admin/field-shops/${encodeURIComponent(id)}`;
  const { latitude, longitude } = shop;
- let directionsHref: string | null = null;
- if (latitude !== null && longitude !== null) {
-  const directionsUrl = new URL("https://<scrubbed-url-domain>/maps/dir/");
-  directionsUrl.searchParams.set("api", "1");
-  directionsUrl.searchParams.set("destination", `${latitude},${longitude}`);
-  directionsHref = directionsUrl.toString();
- }
+ const directionsHref = latitude !== null && longitude !== null ? googleMapsDirectionsUrl(latitude, longitude) : null;
  return <section className="shop-ops" dir="rtl">
   <header className="section-header"><div><p className="eyebrow">ملف المحل</p><h1>{shop.name}</h1></div><Link className="btn btn-secondary" href="/admin/field-shops">رجوع للمحلات</Link></header>
   <section className="card" aria-labelledby="shop-sales-title"><h2 id="shop-sales-title">إجمالي المبيعات</h2><p><strong><bdi>{nis(totalSales)}</bdi></strong></p><p>مجموع المبالغ النهائية للطلبات المسلّمة، المدفوعة وعلى الحساب، من كامل سجل المحل. لا يمثّل النقد المحصّل.</p></section>
@@ -32,7 +27,7 @@ export default async function AdminShopProfilePage({ params, searchParams }: { p
   </dl>
   <div className="shop-ops-actions">
    <CatalogImage src={`/api/field-shop-photo/${encodeURIComponent(id)}`} alt={`واجهة ${shop.name}`} width={260} height={150} />
-   {directionsHref && <a className="btn btn-secondary" href={directionsHref} target="_blank" rel="noreferrer">افتح موقع المحل</a>}
+   {directionsHref && <a className="btn btn-secondary" href={directionsHref} target="_blank" rel="noopener noreferrer">افتح موقع المحل</a>}
   </div></section>
   <section className="card shop-ops-table"><h2>طلبات المحل ({new Intl.NumberFormat("ar-PS").format(total)})</h2>
    {!orders.length ? <p>ما في طلبات بهالصفحة.</p> : <table><thead><tr><th scope="col">الطلب</th><th scope="col">التاريخ</th><th scope="col">الحالة</th><th scope="col">المبلغ النهائي</th></tr></thead><tbody>{orders.map(order => <tr key={order.id}><th scope="row"><Link href={`${path}/orders/${encodeURIComponent(order.id)}`}><bdi>{order.id}</bdi></Link></th><td>{formatDate(order.createdAt)}</td><td>{orderStatusLabel(order.status)}</td><td>{nis(order.finalPayableCod)}</td></tr>)}</tbody></table>}
