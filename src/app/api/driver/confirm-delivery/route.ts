@@ -6,13 +6,16 @@ import { prisma } from "@/lib/prisma";
 import { securityAudit } from "@/lib/security-audit";
 import { z } from "zod";
 
-const id = z.string().min(1).max(128);
-const schema = z.object({ orderId: id, cashCollected: z.coerce.number().nonnegative(), idempotencyKey: z.string().uuid(), proof: driverDeliveryProof.optional() }).strict();
+const id = z.string().cuid();
+const moneyInput = z.number().finite().nonnegative().max(1_000_000).refine(value => Number.isInteger(value * 100), "INVALID_MONEY_PRECISION");
+const schema = z.object({ orderId: id, cashCollected: moneyInput, idempotencyKey: z.string().uuid(), proof: driverDeliveryProof.optional() }).strict();
 
 export async function GET(request: Request) {
   try {
     const session = await requireRole(["DRIVER"]);
-    const orderId = id.parse(new URL(request.url).searchParams.get("orderId"));
+    const url = new URL(request.url);
+    const orderId = id.parse(url.searchParams.get("orderId"));
+    if ([...url.searchParams.keys()].some(key => key !== "orderId")) throw new HttpError(400, "VALIDATION_ERROR");
     const order = await prisma.order.findFirst({ where: { id: orderId, status: "LOADED_ON_VEHICLE", shift: { driverId: session.user.id, status: "OPEN" } }, select: { id: true } });
     if (!order) throw new HttpError(404, "ORDER_NOT_ASSIGNED");
     const stop = await prisma.deliveryStop.findUnique({ where: { orderId }, select: { id: true } });
@@ -21,9 +24,11 @@ export async function GET(request: Request) {
 }
 
 async function readBody(request: Request) {
+  const contentType = request.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase();
+  if (contentType !== "application/json") throw new HttpError(415, "UNSUPPORTED_MEDIA_TYPE");
   const reader = request.body?.getReader();
   if (!reader) throw new HttpError(400, "VALIDATION_ERROR");
-  const decoder = new TextDecoder();
+  const decoder = new TextDecoder("utf-8", { fatal: true });
   let length = 0, text = "";
   try {
     for (;;) {
@@ -33,6 +38,7 @@ async function readBody(request: Request) {
       if (length > 128_000) { await reader.cancel(); throw new HttpError(413, "DELIVERY_PROOF_TOO_LARGE"); }
       text += decoder.decode(value, { stream: true });
     }
+    if (length === 0) throw new HttpError(400, "VALIDATION_ERROR");
     try { return JSON.parse(text + decoder.decode()) as unknown; } catch { throw new HttpError(400, "VALIDATION_ERROR"); }
   } finally { reader.releaseLock(); }
 }
