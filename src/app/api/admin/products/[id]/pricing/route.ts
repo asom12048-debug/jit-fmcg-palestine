@@ -22,7 +22,13 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const previous = await prisma.product.findUnique({ where: { id }, select: { id: true, wholesalePrice: true, discountPercentage: true, cashbackPercentage: true } });
     if (!previous) throw new HttpError(404, "PRODUCT_NOT_FOUND");
     const product = await prisma.product.update({ where: { id }, data: values, select: { id: true, wholesalePrice: true, discountPercentage: true, cashbackPercentage: true, updatedAt: true } });
-    securityAudit(request, { action: "PRODUCT_PRICING_UPDATE", result: "SUCCESS", actorId: session.user.id, actorRole: session.user.role, resourceType: "Product", resourceId: product.id, metadata: { before: { wholesalePrice: previous.wholesalePrice.toString(), discountPercentage: previous.discountPercentage.toString(), cashbackPercentage: previous.cashbackPercentage.toString() }, after: { wholesalePrice: product.wholesalePrice.toString(), discountPercentage: product.discountPercentage.toString(), cashbackPercentage: product.cashbackPercentage.toString() } } });
+    securityAudit(request, {
+      action: "PRODUCT_PRICING_UPDATE", result: "SUCCESS", actorId: session.user.id, actorRole: session.user.role, resourceType: "Product", resourceId: product.id,
+      metadata: {
+        beforeWholesalePrice: previous.wholesalePrice.toString(), beforeDiscountPercentage: previous.discountPercentage.toString(), beforeCashbackPercentage: previous.cashbackPercentage.toString(),
+        afterWholesalePrice: product.wholesalePrice.toString(), afterDiscountPercentage: product.discountPercentage.toString(), afterCashbackPercentage: product.cashbackPercentage.toString(),
+      },
+    });
     for (const path of ["/admin/products", "/admin/products/merchandising", "/retailer", "/retailer/catalog", "/retailer/cart", "/api/products"]) revalidatePath(path);
     return apiSuccess({ id: product.id, wholesalePrice: product.wholesalePrice.toString(), discountPercentage: product.discountPercentage.toString(), cashbackPercentage: product.cashbackPercentage.toString(), updatedAt: product.updatedAt.toISOString() }, { request });
   } catch (error) { return apiError(error, request); }
