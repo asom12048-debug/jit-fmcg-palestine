@@ -1,6 +1,13 @@
 name: Regenerate package lock
 
 on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - package.json
+      - package-lock.json
+      - .github/workflows/regenerate-package-lock.yml
   workflow_dispatch:
 
 permissions:
@@ -8,13 +15,14 @@ permissions:
 
 jobs:
   regenerate:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - name: Checkout current branch
+      - name: Checkout pull request branch
         uses: actions/checkout@v6
         with:
-          ref: fix/issue-29-eslint-gate
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -42,4 +50,4 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add package-lock.json
           git commit -m "chore: synchronize package lock"
-          git push origin HEAD:fix/issue-29-eslint-gate
+          git push origin HEAD:${{ github.event.pull_request.head.ref || github.ref_name }}
