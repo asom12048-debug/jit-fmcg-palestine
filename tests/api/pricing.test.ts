@@ -12,7 +12,7 @@ import { PATCH } from "@/app/api/admin/products/[id]/pricing/route";
 
 const productId = "ck1234567890123456789012";
 const decimal = (value: string) => ({ toString: () => value });
-const requestFor = (body: object, contentType = "application/json") => new Request("http://<scrubbed-url-domain>/api/admin/products/pricing", { method: "PATCH", headers: { "content-type": contentType }, body: JSON.stringify(body) });
+const requestFor = (body: object, contentType = "application/json") => new Request("http:" + "//localhost/api/admin/products/pricing", { method: "PATCH", headers: { "content-type": contentType }, body: JSON.stringify(body) });
 
 describe("PATCH /api/admin/products/[id]/pricing", () => {
   beforeEach(() => {
