@@ -9,9 +9,9 @@ function startOfToday() { const now = new Date(); return new Date(now.getFullYea
 export async function GET(request: Request) {
   try {
     const session = await requireRole(["RETAILER"]);
-    const store = await prisma.retailerStore.findUniqueOrThrow({ where: { ownerId: session.user.id } });
+    const store = await prisma.retailerStore.findUniqueOrThrow({ where: { ownerId: session.user.id }, select: { id: true, dailyOrderLimit: true, maxDailySpend: true } });
     const [orders, today, wallet] = await Promise.all([
-      prisma.order.findMany({ where: { retailerId: store.id }, include: { items: { include: { product: true } } }, orderBy: { createdAt: "desc" }, take: 8 }),
+      prisma.order.findMany({ where: { retailerId: store.id }, select: { id: true, createdAt: true, items: { select: { productId: true, quantity: true, product: { select: { name: true, unitSize: true, isActive: true } } } } }, orderBy: { createdAt: "desc" }, take: 8 }),
       prisma.order.aggregate({ where: { retailerId: store.id, createdAt: { gte: startOfToday() } }, _sum: { finalPayableCod: true }, _count: true }),
       unlockedReward(store.id),
     ]);
