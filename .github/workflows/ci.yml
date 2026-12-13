@@ -59,16 +59,16 @@ jobs:
         run: npm ci --prefer-offline --no-audit --no-fund
       - name: Test Prisma Client fingerprint with coverage
         run: npm run test:coverage:prisma-fingerprint
-      - name: Verify coverage threshold failure is enforced
-        run: npm run test:coverage:threshold-failure
       - name: Upload Prisma fingerprint coverage
-        if: always()
+        if: success()
         uses: actions/upload-artifact@v7
         with:
           name: prisma-fingerprint-coverage-${{ github.job }}
           path: coverage/prisma-fingerprint
           if-no-files-found: error
           retention-days: 14
+      - name: Verify coverage threshold failure is enforced
+        run: npm run test:coverage:threshold-failure
       - name: Generate Prisma Client
         run: npm run db:generate
       - name: Verify Prisma Client matches inputs
