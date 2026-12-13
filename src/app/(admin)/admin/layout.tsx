@@ -7,7 +7,7 @@ import "@/app/delivery.css";
 import "@/app/hasad-reference.css";
 import { requireRole } from "@/lib/authorize";
 import { HasadWorkspace } from "@/components/hasad-workspace";
-
+export const dynamic = "force-dynamic";
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
  await requireRole(["ADMIN"]);
  return <HasadWorkspace title="مركز التحكم" brand="حصاد | الإدارة" links={[

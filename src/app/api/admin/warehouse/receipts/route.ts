@@ -1,30 +1,65 @@
+import { randomUUID } from "node:crypto";
 import { apiSuccess } from "@/lib/api-response";
 import { apiError, HttpError, requireRole } from "@/lib/authorize";
 import { prisma } from "@/lib/prisma";
+import { securityAudit } from "@/lib/security-audit";
 import { z } from "zod";
 
-const lineSchema = z.object({ productId: z.string().min(1), lotNumber: z.string().trim().min(1).max(80), expiresAt: z.string().optional(), acceptedQuantity: z.number().int().min(0), rejectedQuantity: z.number().int().min(0), unitCost: z.number().nonnegative(), rejectionReason: z.string().max(250).optional() }).refine((value) => value.acceptedQuantity + value.rejectedQuantity > 0, "EMPTY_LINE").refine((value) => value.rejectedQuantity === 0 || Boolean(value.rejectionReason?.trim()), "REJECTION_REASON_REQUIRED");
-const schema = z.object({ supplierId: z.string().min(1), warehouseId: z.string().min(1), receivingLocationId: z.string().min(1), supplierDocumentNumber: z.string().trim().min(1).max(80), notes: z.string().max(500).optional(), idempotencyKey: z.string().uuid(), lines: z.array(lineSchema).min(1).max(100) });
+const id = z.string().cuid();
+const safeText = (max: number) => z.string().trim().min(1).max(max).refine(value => !/[\u0000-\u001f\u007f]/.test(value), "CONTROL_CHARACTERS_NOT_ALLOWED");
+const quantity = z.number().int().min(0).max(1_000_000);
+const unitCost = z.number().finite().nonnegative().max(1_000_000).refine(value => Number.isInteger(value * 100), "INVALID_MONEY_PRECISION");
+const expiresAt = z.string().datetime({ offset: true }).refine(value => new Date(value).getTime() > Date.now(), "EXPIRY_MUST_BE_FUTURE").optional();
+const lineSchema = z.object({ productId: id, lotNumber: safeText(80), expiresAt, acceptedQuantity: quantity, rejectedQuantity: quantity, unitCost, rejectionReason: safeText(250).optional() }).strict()
+  .refine(value => value.acceptedQuantity + value.rejectedQuantity > 0, "EMPTY_LINE")
+  .refine(value => value.rejectedQuantity === 0 || Boolean(value.rejectionReason), "REJECTION_REASON_REQUIRED");
+const schema = z.object({ supplierId: id, warehouseId: id, receivingLocationId: id, supplierDocumentNumber: safeText(80), notes: safeText(500).optional(), idempotencyKey: z.string().uuid(), lines: z.array(lineSchema).min(1).max(100) }).strict();
+const receiptResult = { id: true, number: true, status: true, supplierDocumentNumber: true, warehouseId: true, receivingLocationId: true, purchaseOrder: { select: { supplierId: true } }, items: { select: { productId: true, acceptedQuantity: true, rejectedQuantity: true, unitCost: true, lot: { select: { lotNumber: true, expiresAt: true } } } } } as const;
 
 export async function POST(request: Request) {
   try {
-    const session = await requireRole(["ADMIN", "ACCOUNTANT"]); const input = schema.parse(await request.json());
-    const result = await prisma.$transaction(async (transaction) => {
-      const existing = await transaction.goodsReceipt.findUnique({ where: { idempotencyKey: input.idempotencyKey } });
-      if (existing) return { receipt: existing, replayed: true as const };
-      const location = await transaction.warehouseLocation.findFirst({ where: { id: input.receivingLocationId, warehouseId: input.warehouseId, type: "RECEIVING", isActive: true } }); if (!location) throw new HttpError(400, "INVALID_RECEIVING_LOCATION");
-      const supplier = await transaction.supplier.findUnique({ where: { id: input.supplierId } }); if (!supplier) throw new HttpError(400, "INVALID_SUPPLIER");
-      const number = `GR-${Date.now()}`;
-      const purchaseOrder = await transaction.purchaseOrder.create({ data: { number: `PO-AUTO-${Date.now()}`, supplierId: input.supplierId, warehouseId: input.warehouseId, status: "RECEIVED", notes: input.notes || null, createdById: session.user.id, approvedById: session.user.id, approvedAt: new Date(), items: { create: input.lines.map((line) => ({ productId: line.productId, orderedQuantity: line.acceptedQuantity + line.rejectedQuantity, receivedQuantity: line.acceptedQuantity, unitCost: line.unitCost })) } } });
-      const receipt = await transaction.goodsReceipt.create({ data: { number, supplierDocumentNumber: input.supplierDocumentNumber, purchaseOrderId: purchaseOrder.id, warehouseId: input.warehouseId, receivingLocationId: location.id, status: "POSTED", idempotencyKey: input.idempotencyKey, createdById: session.user.id, postedById: session.user.id, postedAt: new Date() } });
+    const session = await requireRole(["ADMIN", "ACCOUNTANT"]);
+    if (request.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase() !== "application/json") throw new HttpError(415, "UNSUPPORTED_MEDIA_TYPE");
+    const declared = Number(request.headers.get("content-length") ?? 0);
+    if (Number.isFinite(declared) && declared > 256_000) throw new HttpError(413, "PAYLOAD_TOO_LARGE");
+    const input = schema.parse(await request.json());
+    const duplicateProducts = new Set(input.lines.map(line => `${line.productId}\0${line.lotNumber}`));
+    if (duplicateProducts.size !== input.lines.length) throw new HttpError(400, "DUPLICATE_RECEIPT_LINE");
+    const result = await prisma.$transaction(async transaction => {
+      const existing = await transaction.goodsReceipt.findUnique({ where: { idempotencyKey: input.idempotencyKey }, select: receiptResult });
+      if (existing) {
+        if (existing.items.some(item => item.lot === null)) throw new HttpError(409, "IDEMPOTENCY_KEY_CONFLICT");
+        const recorded = existing.items.map(item => ({ productId: item.productId, lotNumber: item.lot!.lotNumber, expiresAt: item.lot!.expiresAt?.toISOString() ?? null, acceptedQuantity: item.acceptedQuantity, rejectedQuantity: item.rejectedQuantity, unitCost: item.unitCost.toString() })).sort((a,b) => `${a.productId}\0${a.lotNumber}`.localeCompare(`${b.productId}\0${b.lotNumber}`));
+        const requested = input.lines.map(line => ({ productId: line.productId, lotNumber: line.lotNumber, expiresAt: line.expiresAt ?? null, acceptedQuantity: line.acceptedQuantity, rejectedQuantity: line.rejectedQuantity, unitCost: line.unitCost.toFixed(2) })).sort((a,b) => `${a.productId}\0${a.lotNumber}`.localeCompare(`${b.productId}\0${b.lotNumber}`));
+        if (existing.warehouseId !== input.warehouseId || existing.receivingLocationId !== input.receivingLocationId || existing.purchaseOrder.supplierId !== input.supplierId || existing.supplierDocumentNumber !== input.supplierDocumentNumber || JSON.stringify(recorded) !== JSON.stringify(requested)) throw new HttpError(409, "IDEMPOTENCY_KEY_CONFLICT");
+        return { receipt: existing, replayed: true as const };
+      }
+      const location = await transaction.warehouseLocation.findFirst({ where: { id: input.receivingLocationId, warehouseId: input.warehouseId, warehouse: { status: "ACTIVE" }, type: "RECEIVING", isActive: true }, select: { id: true } });
+      if (!location) throw new HttpError(400, "INVALID_RECEIVING_LOCATION");
+      const supplier = await transaction.supplier.findUnique({ where: { id: input.supplierId }, select: { id: true } });
+      if (!supplier) throw new HttpError(400, "INVALID_SUPPLIER");
+      const productIds = [...new Set(input.lines.map(line => line.productId))];
+      const products = await transaction.product.findMany({ where: { id: { in: productIds }, supplierId: input.supplierId, isActive: true }, select: { id: true } });
+      if (products.length !== productIds.length) throw new HttpError(400, "PRODUCT_SUPPLIER_MISMATCH");
+      const suffix = randomUUID();
+      const purchaseOrder = await transaction.purchaseOrder.create({ data: { number: `PO-AUTO-${suffix}`, supplierId: input.supplierId, warehouseId: input.warehouseId, status: "RECEIVED", notes: input.notes ?? null, createdById: session.user.id, approvedById: session.user.id, approvedAt: new Date(), items: { create: input.lines.map(line => ({ productId: line.productId, orderedQuantity: line.acceptedQuantity + line.rejectedQuantity, receivedQuantity: line.acceptedQuantity, unitCost: line.unitCost })) } }, select: { id: true } });
+      const receipt = await transaction.goodsReceipt.create({ data: { number: `GR-${suffix}`, supplierDocumentNumber: input.supplierDocumentNumber, purchaseOrderId: purchaseOrder.id, warehouseId: input.warehouseId, receivingLocationId: location.id, status: "POSTED", idempotencyKey: input.idempotencyKey, createdById: session.user.id, postedById: session.user.id, postedAt: new Date() }, select: { id: true, number: true, status: true } });
       for (const [index, line] of input.lines.entries()) {
-        const product = await transaction.product.findFirst({ where: { id: line.productId, supplierId: input.supplierId, isActive: true } }); if (!product) throw new HttpError(400, "PRODUCT_SUPPLIER_MISMATCH");
-        const lot = await transaction.inventoryLot.upsert({ where: { warehouseId_productId_lotNumber: { warehouseId: input.warehouseId, productId: line.productId, lotNumber: line.lotNumber } }, update: { expiresAt: line.expiresAt ? new Date(line.expiresAt) : null, unitCost: line.unitCost }, create: { warehouseId: input.warehouseId, productId: line.productId, lotNumber: line.lotNumber, expiresAt: line.expiresAt ? new Date(line.expiresAt) : null, unitCost: line.unitCost } });
-        await transaction.goodsReceiptItem.create({ data: { receiptId: receipt.id, productId: line.productId, lotId: lot.id, acceptedQuantity: line.acceptedQuantity, rejectedQuantity: line.rejectedQuantity, rejectionReason: line.rejectionReason || null, unitCost: line.unitCost } });
-        if (line.acceptedQuantity > 0) { const key = { locationId_productId_lotId_bucket: { locationId: location.id, productId: line.productId, lotId: lot.id, bucket: "AVAILABLE" as const } }; const before = await transaction.stockBalance.findUnique({ where: key }); const balanceBefore = before?.quantity ?? 0; const balanceAfter = balanceBefore + line.acceptedQuantity; await transaction.stockBalance.upsert({ where: key, update: { quantity: { increment: line.acceptedQuantity }, version: { increment: 1 } }, create: { warehouseId: input.warehouseId, locationId: location.id, productId: line.productId, lotId: lot.id, bucket: "AVAILABLE", quantity: line.acceptedQuantity } }); await transaction.stockMovement.create({ data: { warehouseId: input.warehouseId, locationId: location.id, productId: line.productId, lotId: lot.id, type: "PURCHASE_RECEIPT", bucket: "AVAILABLE", quantity: line.acceptedQuantity, balanceBefore, balanceAfter, referenceType: "GOODS_RECEIPT", referenceId: receipt.id, idempotencyKey: `${input.idempotencyKey}:${index}`, actorId: session.user.id, reason: "استلام مورد معتمد" } }); }
+        const expiry = line.expiresAt ? new Date(line.expiresAt) : null;
+        const lot = await transaction.inventoryLot.upsert({ where: { warehouseId_productId_lotNumber: { warehouseId: input.warehouseId, productId: line.productId, lotNumber: line.lotNumber } }, update: {}, create: { warehouseId: input.warehouseId, productId: line.productId, lotNumber: line.lotNumber, expiresAt: expiry, unitCost: line.unitCost }, select: { id: true, expiresAt: true, unitCost: true } });
+        if ((lot.expiresAt?.toISOString() ?? null) !== (expiry?.toISOString() ?? null) || !lot.unitCost.eq(line.unitCost)) throw new HttpError(409, "LOT_METADATA_CONFLICT");
+        await transaction.goodsReceiptItem.create({ data: { receiptId: receipt.id, productId: line.productId, lotId: lot.id, acceptedQuantity: line.acceptedQuantity, rejectedQuantity: line.rejectedQuantity, rejectionReason: line.rejectionReason ?? null, unitCost: line.unitCost } });
+        if (line.acceptedQuantity > 0) {
+          const key = { locationId_productId_lotId_bucket: { locationId: location.id, productId: line.productId, lotId: lot.id, bucket: "AVAILABLE" as const } };
+          const before = await transaction.stockBalance.findUnique({ where: key, select: { quantity: true } });
+          const balanceBefore = before?.quantity ?? 0;
+          await transaction.stockBalance.upsert({ where: key, update: { quantity: { increment: line.acceptedQuantity }, version: { increment: 1 } }, create: { warehouseId: input.warehouseId, locationId: location.id, productId: line.productId, lotId: lot.id, bucket: "AVAILABLE", quantity: line.acceptedQuantity } });
+          await transaction.stockMovement.create({ data: { warehouseId: input.warehouseId, locationId: location.id, productId: line.productId, lotId: lot.id, type: "PURCHASE_RECEIPT", bucket: "AVAILABLE", quantity: line.acceptedQuantity, balanceBefore, balanceAfter: balanceBefore + line.acceptedQuantity, referenceType: "GOODS_RECEIPT", referenceId: receipt.id, idempotencyKey: `${input.idempotencyKey}:${index}`, actorId: session.user.id, reason: "استلام مورد معتمد" } });
+        }
       }
       return { receipt, replayed: false as const };
     }, { isolationLevel: "Serializable" });
+    securityAudit(request, { action: "GOODS_RECEIPT_POST", result: result.replayed ? "REPLAY" : "SUCCESS", actorId: session.user.id, actorRole: session.user.role, resourceType: "GoodsReceipt", resourceId: result.receipt.id, metadata: { warehouseId: input.warehouseId, supplierId: input.supplierId, lineCount: input.lines.length } });
     return apiSuccess({ id: result.receipt.id, number: result.receipt.number, status: result.receipt.status, replayed: result.replayed }, { request, status: result.replayed ? 200 : 201 });
   } catch (error) { return apiError(error, request); }
 }

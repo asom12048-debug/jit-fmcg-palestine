@@ -5,51 +5,56 @@ import { prisma } from "@/lib/prisma";
 import { incrementStockBalance } from "@/lib/stock-balance";
 import { z } from "zod";
 
-const id = z.string().min(1).max(128);
+const id = z.string().cuid();
 const schema = z.object({ warehouseId: id, driverId: id, idempotencyKey: z.string().uuid() }).strict();
 
 export async function POST(request: Request, context: { params: Promise<{ orderId: string }> }) {
   try {
     const session = await requireRole(["ADMIN"]);
-    const { orderId } = await context.params;
+    if (request.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase() !== "application/json") throw new HttpError(415, "UNSUPPORTED_MEDIA_TYPE");
+    const { orderId: rawOrderId } = await context.params;
+    const orderId = id.parse(rawOrderId);
     const input = schema.parse(await request.json());
     const result = await prisma.$transaction(async tx => {
-      const fulfillment = await tx.orderFulfillment.findUnique({ where: { orderId }, include: { allocations: { orderBy: { id: "asc" } } } });
+      const fulfillment = await tx.orderFulfillment.findUnique({ where: { orderId }, select: { id: true, warehouseId: true, status: true, allocations: { select: { id: true, orderItemId: true, locationId: true, productId: true, lotId: true, pickedQuantity: true }, orderBy: { id: "asc" } } } });
       if (!fulfillment || fulfillment.warehouseId !== input.warehouseId) throw new HttpError(404, "FULFILLMENT_NOT_FOUND");
       if (fulfillment.status === "LOADED") {
-        const stop = await tx.deliveryStop.findUnique({ where: { orderId }, include: { run: true } });
-        if (!stop || stop.run.driverId !== input.driverId) throw new HttpError(409, "WAREHOUSE_LOAD_ASSIGNMENT_CONFLICT");
-        return { fulfillment, runId: stop.runId, replayed: true };
+        const stop = await tx.deliveryStop.findUnique({ where: { orderId }, select: { runId: true, run: { select: { driverId: true, warehouseId: true } } } });
+        if (!stop || stop.run.driverId !== input.driverId || stop.run.warehouseId !== input.warehouseId) throw new HttpError(409, "WAREHOUSE_LOAD_ASSIGNMENT_CONFLICT");
+        return { fulfillment: { id: fulfillment.id, status: fulfillment.status }, runId: stop.runId, replayed: true };
       }
       if (fulfillment.status !== "PICKED") throw new HttpError(409, "INVALID_STATE");
-      const order = await tx.order.findUniqueOrThrow({ where: { id: orderId }, include: { items: true } });
+      const order = await tx.order.findUniqueOrThrow({ where: { id: orderId }, select: { status: true, shiftId: true, items: { select: { id: true, productId: true, quantity: true } } } });
       if (order.status !== "PENDING_PROCUREMENT" || order.shiftId) throw new HttpError(409, "ORDER_ASSIGNMENT_CONFLICT");
-      if (!await tx.user.findFirst({ where: { id: input.driverId, role: "DRIVER" } })) throw new HttpError(400, "INVALID_DRIVER");
-      // A single order item can be picked from multiple lots. A stop has one line per order item.
+      const driver = await tx.user.findFirst({ where: { id: input.driverId, role: "DRIVER" }, select: { id: true } });
+      if (!driver) throw new HttpError(400, "INVALID_DRIVER");
+      const warehouse = await tx.warehouse.findFirst({ where: { id: input.warehouseId, status: "ACTIVE" }, select: { id: true } });
+      if (!warehouse) throw new HttpError(400, "INVALID_WAREHOUSE");
       const lines = new Map<string, { orderItemId: string; productId: string; loadedQuantity: number }>();
-      for (const a of fulfillment.allocations) {
-        const item = order.items.find(i => i.id === a.orderItemId);
-        if (!item || item.productId !== a.productId || a.pickedQuantity <= 0) throw new HttpError(409, "INVALID_LOAD_QUANTITY");
-        lines.set(item.id, { orderItemId: item.id, productId: item.productId, loadedQuantity: (lines.get(item.id)?.loadedQuantity ?? 0) + a.pickedQuantity });
+      for (const allocation of fulfillment.allocations) {
+        const item = order.items.find(candidate => candidate.id === allocation.orderItemId);
+        if (!item || item.productId !== allocation.productId || allocation.pickedQuantity <= 0) throw new HttpError(409, "INVALID_LOAD_QUANTITY");
+        lines.set(item.id, { orderItemId: item.id, productId: item.productId, loadedQuantity: (lines.get(item.id)?.loadedQuantity ?? 0) + allocation.pickedQuantity });
       }
       if (!order.items.length || order.items.some(item => lines.get(item.id)?.loadedQuantity !== item.quantity)) throw new HttpError(409, "INVALID_LOAD_QUANTITY");
-      const run = await tx.deliveryRun.create({ data: { number: `RUN-${randomUUID()}`, warehouseId: input.warehouseId, driverId: input.driverId, status: "LOADED", loadedById: session.user.id, loadedAt: new Date(), stops: { create: { orderId, sequence: 1, status: "LOADED", deliveredItems: { create: [...lines.values()] } } } } });
-      for (const [index, a] of fulfillment.allocations.entries()) {
-        const quantity = a.pickedQuantity;
-        const where = { warehouseId: input.warehouseId, locationId: a.locationId, productId: a.productId, lotId: a.lotId, bucket: "PICKED" as const };
-        const picked = await tx.stockBalance.findFirst({ where });
+      const run = await tx.deliveryRun.create({ data: { number: `RUN-${randomUUID()}`, warehouseId: input.warehouseId, driverId: input.driverId, status: "LOADED", loadedById: session.user.id, loadedAt: new Date(), stops: { create: { orderId, sequence: 1, status: "LOADED", deliveredItems: { create: [...lines.values()] } } } }, select: { id: true } });
+      for (const [index, allocation] of fulfillment.allocations.entries()) {
+        const quantity = allocation.pickedQuantity;
+        const where = { warehouseId: input.warehouseId, locationId: allocation.locationId, productId: allocation.productId, lotId: allocation.lotId, bucket: "PICKED" as const };
+        const picked = await tx.stockBalance.findFirst({ where, select: { id: true, quantity: true, version: true } });
         if (!picked || picked.quantity < quantity) throw new HttpError(409, "INSUFFICIENT_PICKED_STOCK");
         const moved = await tx.stockBalance.updateMany({ where: { id: picked.id, version: picked.version, quantity: { gte: quantity } }, data: { quantity: { decrement: quantity }, version: { increment: 1 } } });
         if (moved.count !== 1) throw new HttpError(409, "INSUFFICIENT_PICKED_STOCK");
         const destination = await incrementStockBalance(tx, { ...where, bucket: "LOADED", quantity });
-        const common = { warehouseId: input.warehouseId, locationId: a.locationId, productId: a.productId, lotId: a.lotId, type: "LOAD" as const, referenceType: "DELIVERY_RUN", referenceId: run.id, actorId: session.user.id, reason: "تحميل عهدة السائق" };
+        const common = { warehouseId: input.warehouseId, locationId: allocation.locationId, productId: allocation.productId, lotId: allocation.lotId, type: "LOAD" as const, referenceType: "DELIVERY_RUN", referenceId: run.id, actorId: session.user.id, reason: "تحميل عهدة السائق" };
         await tx.stockMovement.createMany({ data: [
           { ...common, bucket: "PICKED", quantity: -quantity, balanceBefore: picked.quantity, balanceAfter: picked.quantity - quantity, idempotencyKey: `${input.idempotencyKey}:out:${index}` },
           { ...common, bucket: "LOADED", quantity, balanceBefore: destination.previousQuantity, balanceAfter: destination.previousQuantity + quantity, idempotencyKey: `${input.idempotencyKey}:in:${index}` },
         ] });
       }
-      const completed = await tx.orderFulfillment.update({ where: { id: fulfillment.id }, data: { status: "LOADED" } });
-      return { fulfillment: completed, runId: run.id, replayed: false };
+      const completed = await tx.orderFulfillment.updateMany({ where: { id: fulfillment.id, warehouseId: input.warehouseId, status: "PICKED" }, data: { status: "LOADED" } });
+      if (completed.count !== 1) throw new HttpError(409, "LOAD_STATE_CHANGED");
+      return { fulfillment: { id: fulfillment.id, status: "LOADED" as const }, runId: run.id, replayed: false };
     }, { isolationLevel: "Serializable" });
     return apiSuccess({ id: result.fulfillment.id, status: result.fulfillment.status, runId: result.runId, replayed: result.replayed }, { request });
   } catch (error) { return apiError(error, request); }

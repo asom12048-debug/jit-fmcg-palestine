@@ -5,11 +5,29 @@ import { prisma } from "@/lib/prisma";
 import { securityAudit } from "@/lib/security-audit";
 import { z } from "zod";
 
-const receiptUrl = z.string().url().max(2048).refine((value) => new URL(value).protocol === "https:", "HTTPS_REQUIRED").refine((value) => {
-  const allowed = process.env.RECEIPT_IMAGE_HOSTS?.split(",").map((host) => host.trim()).filter(Boolean);
-  return !allowed?.length || allowed.includes(new URL(value).hostname);
-}, "UNTRUSTED_RECEIPT_HOST");
-const schema = z.object({ shiftId: z.string().min(1).max(128), amount: z.coerce.number().positive(), receiptImageUrl: receiptUrl, idempotencyKey: z.string().uuid() }).strict();
+function trustedReceiptHosts() {
+  return new Set((process.env.RECEIPT_IMAGE_HOSTS ?? "").split(",").map((host) => host.trim().toLowerCase()).filter(Boolean));
+}
+
+const receiptUrl = z.string().url().max(2048).superRefine((value, context) => {
+  const url = new URL(value);
+  if (url.protocol !== "https:" || url.username || url.password || url.port) {
+    context.addIssue({ code: z.ZodIssueCode.custom, message: "INVALID_RECEIPT_URL" });
+    return;
+  }
+  const allowed = trustedReceiptHosts();
+  // Financial evidence must fail closed in production. Development may use an
+  // explicit empty allowlist only to preserve local fixtures.
+  if ((process.env.NODE_ENV === "production" && allowed.size === 0) || (allowed.size > 0 && !allowed.has(url.hostname.toLowerCase()))) {
+    context.addIssue({ code: z.ZodIssueCode.custom, message: "UNTRUSTED_RECEIPT_HOST" });
+  }
+});
+const schema = z.object({
+  shiftId: z.string().min(1).max(128),
+  amount: z.number().finite().positive().max(1_000_000),
+  receiptImageUrl: receiptUrl,
+  idempotencyKey: z.string().uuid(),
+}).strict();
 
 export async function POST(request: Request) {
   try {
