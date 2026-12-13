@@ -4,7 +4,7 @@ import { authConfig } from "@/auth.config";
 
 const { auth } = NextAuth(authConfig);
 
-const PUBLIC = ["/login", "/api/auth", "/_next", "/favicon.ico"];
+const PUBLIC = ["/login", "/api/auth", "/_next", "/favicon.ico", "/shell-e2e", "/catalog-e2e"];
 const WINDOW_MS = 60_000;
 const buckets = new Map<string, { count: number; resetAt: number }>();
 
