@@ -4,12 +4,18 @@ import { authConfig } from "@/auth.config";
 
 const { auth } = NextAuth(authConfig);
 
-const PUBLIC = ["/login", "/api/auth", "/api/products", "/products", "/_next", "/favicon.ico", "/robots.txt", "/sitemap.xml", "/shell-e2e", "/catalog-e2e"];
+const PUBLIC = ["/login", "/api/auth", "/api/public-product-media", "/products", "/_next", "/favicon.ico", "/robots.txt", "/sitemap.xml"];
+const E2E_ONLY_PUBLIC = ["/shell-e2e", "/catalog-e2e", "/api/products"];
 const WINDOW_MS = 60_000;
 const buckets = new Map<string, { count: number; resetAt: number }>();
 
+function matchesPath(pathname: string, paths: string[]) {
+  return paths.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+}
+
 function isPublic(pathname: string) {
-  return PUBLIC.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+  if (matchesPath(pathname, PUBLIC)) return true;
+  return process.env.PLAYWRIGHT_E2E === "1" && matchesPath(pathname, E2E_ONLY_PUBLIC);
 }
 
 function clientKey(req: Request) {
