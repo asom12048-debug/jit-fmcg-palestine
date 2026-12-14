@@ -1,0 +1,12 @@
+/* Shared visual contract for existing and new components. Preserve specialized card layouts and semantic button variants. */
+.zawada-theme :is(.card,.zw-card,.order-card,.product-card,.product-admin-card){min-inline-size:0;border-radius:16px;border-color:var(--line);box-shadow:none;overflow-wrap:anywhere}
+.zawada-theme :is(.card,.zw-card):hover{box-shadow:none}
+.zawada-theme .zw-card{padding:clamp(12px,2vw,20px);border:1px solid var(--line);background:var(--surface)}
+.zawada-theme :is(.btn,.zw-action){min-block-size:44px;min-inline-size:44px;max-inline-size:100%;white-space:normal;text-align:center;line-height:1.5;border-radius:12px;box-shadow:none;font-weight:600}
+.zawada-theme .zw-action{padding:10px 16px}
+.zawada-theme :is(.btn,.zw-action):disabled{opacity:.55;cursor:not-allowed}
+.zawada-theme .zw-card-actions,.zawada-theme .workspace-header-actions{display:flex;flex-wrap:wrap;gap:8px;min-inline-size:0}
+.zawada-theme .zw-card-actions{margin-block-start:12px}
+.zawada-theme .zw-card-actions>*{flex:1 1 10rem;min-inline-size:0}
+.zawada-theme .section-header>div{min-inline-size:0}
+@media print{.zawada-theme .zw-action,.zawada-theme .zw-card-actions{display:none!important}}

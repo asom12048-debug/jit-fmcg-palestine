@@ -1,0 +1,15 @@
+body.zawada-theme,body.zawada-theme .zawada-retailer{font-family:var(--zawada-arabic),'Segoe UI',Tahoma,Arial,sans-serif}
+.zawada-theme :is(button,input,select,textarea){font-family:inherit}
+.zawada-theme .hasad-brand .hasad-leaf{width:40px;height:40px;flex:0 0 40px;border-radius:10px;transform:none;background:#173D35 url('/zawada-mark.svg') center/contain no-repeat;border:1px solid #DDE6D7}
+.zawada-theme .brand-mark,.zawada-theme .login-brand>span{background:#173D35 url('/zawada-mark.svg') center/contain no-repeat;color:transparent;box-shadow:none;border:1px solid #DDE6D7}
+.zawada-theme .brand-mark::after{display:none}
+.zawada-theme :is(h1,h2,h3,h4,.hasad-brand){letter-spacing:normal}
+.zawada-theme :is(table,bdi,.hasad-cart-totals){font-variant-numeric:tabular-nums}
+@media(max-width:780px){
+ .zawada-theme .hasad-brand .hasad-leaf,.zawada-theme .brand-mark,.zawada-theme .login-brand>span{background-image:url('/zawada-mobile.svg');background-size:contain;width:36px;height:36px;flex:0 0 36px;border-radius:9px}
+ .zawada-theme .hasad-brand,.zawada-theme .brand,.zawada-theme .login-brand{display:flex;align-items:center;gap:8px;min-width:0}
+ .zawada-theme .hasad-brand>span:last-child{font-size:1rem;line-height:1.4;overflow-wrap:anywhere}
+ .zawada-theme .brand strong{font-size:1rem;line-height:1.4}
+ .zawada-theme .login-brand{margin-bottom:16px}
+ .zawada-theme .ops-rail-heading .hasad-brand{flex:1;min-width:0}
+}

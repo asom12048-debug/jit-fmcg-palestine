@@ -6,9 +6,9 @@ import { z } from "zod";
 const id = z.string().cuid();
 const image = z.string().max(1_600_000).regex(/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/);
 const quantity = z.number().int().min(0).max(1_000_000);
-const money = z.number().finite().nonnegative().max(1_000_000).refine(value => Number.isInteger(value * 100), "INVALID_MONEY_PRECISION");
+const money = z.number().finite().nonnegative().max(1_000_000).refine(value => Math.abs(value * 100 - Math.round(value * 100)) < 1e-7, "INVALID_MONEY_PRECISION");
 const line = z.object({ orderItemId: id, deliveredQuantity: quantity, returnedQuantity: quantity, damagedQuantity: quantity }).strict();
-const schema = z.object({ warehouseId: id, recipientName: z.string().trim().min(2).max(100).refine(value => !/[\u0000-\u001f\u007f]/.test(value)), paymentMethod: z.enum(["CASH", "BANK_TRANSFER", "CREDIT"]), amountCollected: money, signatureData: image, proofImageData: image, idempotencyKey: z.string().uuid(), items: z.array(line).min(1).max(100) }).strict();
+const schema = z.object({ warehouseId: id, recipientName: z.string().trim().min(2).max(100).refine(value => !/[\u0000-\u001f\u007f]/.test(value)), paymentMethod: z.literal("CASH"), amountCollected: money, signatureData: image, proofImageData: image, idempotencyKey: z.string().uuid(), items: z.array(line).min(1).max(100) }).strict();
 
 export async function POST(request: Request, context: { params: Promise<{ orderId: string }> }) {
   try {

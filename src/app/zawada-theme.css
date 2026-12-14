@@ -1,0 +1,35 @@
+/* Shared Zawada visual tokens. Keep domain-specific layout and status semantics intact. */
+body.zawada-theme{--bg:#F5F0E6;--surface:#fff;--surface-2:#faf8f3;--ink:#202824;--muted:#52645b;--line:#DDE6D7;--brand:#173D35;--brand-strong:#122f29;--brand-soft:#DDE6D7;--accent:#E5A043;--danger:#B4432F;--shadow-sm:0 1px 2px #173d3509;--shadow-md:0 4px 18px #173d3510;--shadow-lg:0 12px 40px #173d3518;--radius-sm:10px;--radius-md:16px;--radius-lg:24px;--focus:0 0 0 3px #173d3533;background:var(--bg);color:var(--ink);font-family:'IBM Plex Sans Arabic','Noto Sans Arabic','Segoe UI',Tahoma,Arial,sans-serif;line-height:1.65}
+.zawada-theme .hasad-workspace{--hasad-green:var(--brand);--hasad-dark:var(--brand);--hasad-ink:var(--ink);--hasad-surface:var(--bg);background:var(--bg);color:var(--ink)}
+.zawada-theme .hasad-rail{background:var(--brand);color:var(--bg)}
+.zawada-theme .hasad-rail nav a{min-height:44px;font-weight:600}
+.zawada-theme .hasad-rail nav a[aria-current=page],.zawada-theme .hasad-rail nav a:hover{background:var(--brand-soft);color:var(--brand)}
+.zawada-theme .hasad-top,.zawada-theme .topbar{background:#fff;color:var(--brand);border-color:var(--line);box-shadow:none;backdrop-filter:none}
+.zawada-theme .hasad-session{color:var(--muted)}
+.zawada-theme .hasad-content{padding:clamp(12px,2.5vw,32px)}
+.zawada-theme .hasad-content>*{min-width:0}
+.zawada-theme .card,.zawada-theme .hasad-content :is(.card,.order-card,.product-card,.product-admin-card){border-color:var(--line);border-radius:var(--radius-md);box-shadow:var(--shadow-sm)}
+.zawada-theme .card:hover{box-shadow:var(--shadow-sm);border-color:#c2d0c1}
+.zawada-theme :is(.btn-primary,.primary),.zawada-theme .hasad-content .btn-primary{background:var(--brand);border-color:var(--brand);color:#fff;box-shadow:none}
+.zawada-theme :is(.btn-primary,.primary):hover,.zawada-theme .hasad-content .btn-primary:hover{background:var(--brand-strong);color:#fff}
+.zawada-theme .btn-secondary{background:var(--brand-soft);color:var(--brand);box-shadow:none}
+.zawada-theme .btn{font-weight:650;border-radius:12px;min-height:44px}
+.zawada-theme :is(input:not([type=checkbox]):not([type=radio]),select,textarea){border-color:#c2d0c1;border-radius:12px;color:var(--ink)}
+.zawada-theme :is(input,select,textarea):focus{border-color:var(--brand);box-shadow:var(--focus)}
+.zawada-theme :focus-visible{outline:3px solid #51796b;outline-offset:3px}
+.zawada-theme .hasad-rail :focus-visible{outline-color:var(--accent)}
+.zawada-theme .section-header{gap:12px;flex-wrap:wrap;margin-block-end:16px}
+.zawada-theme .section-header h1,.zawada-theme .section-header h2{line-height:1.4;letter-spacing:0}
+.zawada-theme .eyebrow{letter-spacing:0;font-weight:650}
+.zawada-theme :is(.hasad-table,.shop-ops-table table) th{background:var(--surface-2);color:var(--brand)}
+.zawada-theme :is(.hasad-table,.shop-ops-table table) :is(td,th){border-color:var(--line);font-variant-numeric:tabular-nums}
+.zawada-theme .hasad-wallet-grid>div{background:var(--brand-soft)}
+.zawada-theme .login-page{background:var(--bg)}
+.zawada-theme .login-intro{background:var(--brand);color:var(--bg)}
+.zawada-theme .login-intro h1{letter-spacing:0;line-height:1.35}
+.zawada-theme .login-intro .eyebrow,.zawada-theme .login-intro>p:not(.eyebrow){color:var(--bg)}
+.zawada-theme .login-card{box-shadow:var(--shadow-md);border-radius:24px}
+.zawada-theme .brand-mark{background:var(--brand);box-shadow:none}
+.zawada-theme .hasad-content .wholesale-offers{background:var(--accent);color:var(--ink)}
+@media(max-width:780px){.zawada-theme .hasad-content{padding:12px}.zawada-theme .zawada-retailer .hasad-content{padding-bottom:calc(88px + env(safe-area-inset-bottom))}.zawada-theme .section-header>*{min-width:0}.zawada-theme .login-intro{padding:28px 20px}.zawada-theme .login-intro h1{font-size:clamp(28px,7vw,36px)}}
+@media print{body.zawada-theme{background:white}.zawada-theme .card{box-shadow:none}.zawada-theme .hasad-content{padding:0}}

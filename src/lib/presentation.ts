@@ -1,7 +1,8 @@
 export const orderStatusLabels: Record<string, string> = {
-  PENDING_PROCUREMENT: "قيد التجهيز",
-  LOADED_ON_VEHICLE: "خرج للتسليم",
-  DELIVERED_PAID: "تم التسليم والدفع",
+  PENDING_PROCUREMENT: "تم استلام الطلب · بانتظار التجهيز",
+  LOADED_ON_VEHICLE: "تم التحميل للتوزيع",
+  DELIVERED_PAID: "تم التسليم والتحصيل",
+  DELIVERED_CREDIT: "تم التسليم بالآجل",
   POSTPONED_CLOSED: "مؤجل أو مغلق",
 };
 export const shiftStatusLabels: Record<string, string> = { OPEN: "وردية مفتوحة", ZEROED_OUT: "تمت التسوية" };
