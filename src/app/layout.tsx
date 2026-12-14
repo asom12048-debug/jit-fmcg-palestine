@@ -7,6 +7,7 @@ import "./professional.css";
 import "./workspace-mobile.css";
 import "./zawada-theme.css";
 import "./zawada-brand.css";
+import "@/components/ui/actions.css";
 
 const arabic = IBM_Plex_Sans_Arabic({ weight: ["400", "600", "700"], subsets: ["arabic", "latin"], display: "swap", variable: "--zawada-arabic", adjustFontFallback: false });
 
