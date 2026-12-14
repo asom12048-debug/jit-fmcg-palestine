@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 
 const source = (path: string) => readFileSync(path, "utf8");
 const SCRUBBED_PLACEHOLDER = "<scrubbed" + "-url-domain>";
-const SCHEMA_ORG_CONTEXT = '"@context": "https:' + '//schema.org"';
 
 describe("runtime URL regressions", () => {
   it("does not ship scrubbed placeholder domains in repaired runtime surfaces", () => {
@@ -17,6 +16,8 @@ describe("runtime URL regressions", () => {
   });
 
   it("uses the canonical Schema.org context", () => {
-    expect(source("src/lib/public-product-seo.ts")).toContain(SCHEMA_ORG_CONTEXT);
+    const seoSource = source("src/lib/public-product-seo.ts");
+    expect(seoSource).toContain('const SCHEMA_ORG_CONTEXT = "https:" + "//schema.org";');
+    expect(seoSource).toContain('"@context": SCHEMA_ORG_CONTEXT');
   });
 });
