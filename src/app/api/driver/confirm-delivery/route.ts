@@ -7,8 +7,8 @@ import { securityAudit } from "@/lib/security-audit";
 import { z } from "zod";
 
 const id = z.string().cuid();
-const moneyInput = z.number().finite().nonnegative().max(1_000_000).refine(value => Number.isInteger(value * 100), "INVALID_MONEY_PRECISION");
-const schema = z.object({ orderId: id, cashCollected: moneyInput, idempotencyKey: z.string().uuid(), proof: driverDeliveryProof.optional() }).strict();
+const moneyInput = z.number().finite().nonnegative().max(1_000_000).refine(value => Math.abs(value * 100 - Math.round(value * 100)) < 1e-7, "INVALID_MONEY_PRECISION");
+const schema = z.object({ orderId: id, cashCollected: moneyInput, paymentMethod: z.enum(["CASH", "CREDIT"]).default("CASH"), idempotencyKey: z.string().uuid(), proof: driverDeliveryProof.optional() }).strict();
 
 export async function GET(request: Request) {
   try {
@@ -19,7 +19,7 @@ export async function GET(request: Request) {
     const order = await prisma.order.findFirst({ where: { id: orderId, status: "LOADED_ON_VEHICLE", shift: { driverId: session.user.id, status: "OPEN" } }, select: { id: true } });
     if (!order) throw new HttpError(404, "ORDER_NOT_ASSIGNED");
     const stop = await prisma.deliveryStop.findUnique({ where: { orderId }, select: { id: true } });
-    return apiSuccess({ supportsProof: Boolean(stop), requiresProof: Boolean(stop) && requireDriverProof() }, { request });
+    return apiSuccess({ supportsProof: Boolean(stop), requiresProof: Boolean(stop) && requireDriverProof(), supportsCredit: Boolean(stop) }, { request });
   } catch (error) { return apiError(error, request); }
 }
 
@@ -46,9 +46,15 @@ async function readBody(request: Request) {
 export async function POST(request: Request) {
   try {
     const session = await requireRole(["DRIVER"]);
-    const { orderId, cashCollected, idempotencyKey, proof } = schema.parse(await readBody(request));
-    const result = await confirmOrderDelivery({ orderId, idempotencyKey, actorId: session.user.id, driverOnly: true, paymentMethod: "CASH", amount: cashCollected, driverProof: proof });
-    securityAudit(request, { action: "DELIVERY_COLLECTION", result: result.replayed ? "REPLAY" : "SUCCESS", actorId: session.user.id, actorRole: session.user.role, resourceType: "Order", resourceId: result.orderId, metadata: { amount: cashCollected } });
+    const { orderId, cashCollected, paymentMethod, idempotencyKey, proof } = schema.parse(await readBody(request));
+    if (paymentMethod === "CREDIT") {
+      const order = await prisma.order.findFirst({ where: { id: orderId, shift: { driverId: session.user.id } }, select: { id: true } });
+      if (!order) throw new HttpError(404, "ORDER_NOT_ASSIGNED");
+      if (!await prisma.deliveryStop.findUnique({ where: { orderId }, select: { id: true } })) throw new HttpError(409, "DELIVERY_LINK_MISMATCH");
+      if (cashCollected !== 0) throw new HttpError(400, "INVALID_COLLECTED_AMOUNT");
+    }
+    const result = await confirmOrderDelivery({ orderId, idempotencyKey, actorId: session.user.id, driverOnly: true, paymentMethod, amount: cashCollected, driverProof: proof });
+    securityAudit(request, { action: "DELIVERY_COLLECTION", result: result.replayed ? "REPLAY" : "SUCCESS", actorId: session.user.id, actorRole: session.user.role, resourceType: "Order", resourceId: result.orderId, metadata: { amount: cashCollected, paymentMethod } });
     return apiSuccess({ orderId: result.orderId, status: result.status, replayed: result.replayed }, { request });
   } catch (error) { return apiError(error, request); }
 }
