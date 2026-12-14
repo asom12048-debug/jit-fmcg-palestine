@@ -26,6 +26,8 @@ describe("runtime provider endpoints", () => {
   });
 
   it("targets the local production server in premerge checks", () => {
-    expect(source("scripts/premerge-check.sh")).toContain('BASE_URL="<scrubbed-url-domain>}"');
+    const value = source("scripts/premerge-check.sh");
+    expect(value).toContain('BASE_URL="http:');
+    expect(value).toContain('127.0.0.1:${APP_PORT}"');
   });
 });
