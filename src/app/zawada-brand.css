@@ -1,0 +1,7 @@
+body.zawada-theme,body.zawada-theme .zawada-retailer{font-family:var(--zawada-arabic),'Segoe UI',Tahoma,Arial,sans-serif}
+.zawada-theme :is(button,input,select,textarea){font-family:inherit}
+.zawada-theme .hasad-brand .hasad-leaf{width:40px;height:40px;flex:0 0 40px;border-radius:10px;transform:none;background:#173D35 url('/zawada-mark.svg') center/contain no-repeat;border:1px solid #DDE6D7}
+.zawada-theme .brand-mark,.zawada-theme .login-brand>span{background:#173D35 url('/zawada-mark.svg') center/contain no-repeat;color:transparent;box-shadow:none;border:1px solid #DDE6D7}
+.zawada-theme .brand-mark::after{display:none}
+.zawada-theme :is(h1,h2,h3,h4,.hasad-brand){letter-spacing:normal}
+.zawada-theme :is(table,bdi,.hasad-cart-totals){font-variant-numeric:tabular-nums}
