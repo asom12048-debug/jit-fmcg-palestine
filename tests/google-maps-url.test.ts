@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { googleMapsDirectionsUrl } from "@/lib/google-maps-url";
 
+const GOOGLE_MAPS_ORIGIN = "https:" + "//www.google.com";
+
 describe("Google Maps directions URL", () => {
   it("builds a valid HTTPS directions URL with encoded coordinates", () => {
     const value = googleMapsDirectionsUrl(32.2211, 35.2544);
     expect(value).not.toBeNull();
     const url = new URL(value!);
-    expect(url.origin).toBe("https://<scrubbed-url-domain>");
+    expect(url.origin).toBe(GOOGLE_MAPS_ORIGIN);
     expect(url.pathname).toBe("/maps/dir/");
     expect(url.searchParams.get("api")).toBe("1");
     expect(url.searchParams.get("destination")).toBe("32.2211,35.2544");
