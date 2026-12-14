@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { Button } from "@/components/ui/actions";
 export function CustomerOrdersRefresh() {
  const router = useRouter();
  useEffect(() => {
@@ -9,5 +10,5 @@ export function CustomerOrdersRefresh() {
   document.addEventListener("visibilitychange", refresh);
   return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
  }, [router]);
- return <button className="btn btn-secondary" type="button" onClick={() => router.refresh()}>تحديث الطلبات</button>;
+ return <Button variant="secondary" onClick={() => router.refresh()}>تحديث الطلبات</Button>;
 }
