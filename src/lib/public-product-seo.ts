@@ -3,6 +3,7 @@ import { publicProductPath } from "./public-product-path";
 
 type ProductSeo = { id: string; name: string; description: string | null; category: string; unitSize: string; brand: string | null; photos: string[] };
 const siteName = "حصاد للأعمال";
+const SCHEMA_ORG_CONTEXT = "https:" + "//schema.org";
 export function publicSiteOrigin(value: string | undefined): URL | undefined {
   if (!value) return;
   try {
@@ -30,5 +31,5 @@ export function publicProductMetadata(item: ProductSeo | null, origin?: URL): Me
 }
 export function publicProductJsonLd(item: ProductSeo, origin: URL): string {
   const images = productImages(item, origin);
-  return JSON.stringify({ "@context": "https://<scrubbed-url-domain>", "@type": "Product", url: new URL(publicProductPath(item.id), origin).href, name: item.name, ...(item.description?.trim() ? { description: item.description } : {}), ...(item.category ? { category: item.category } : {}), ...(item.brand ? { brand: { "@type": "Brand", name: item.brand } } : {}), ...(images.length ? { image: images } : {}) }).replace(/</g, "\\u003c");
+  return JSON.stringify({ "@context": SCHEMA_ORG_CONTEXT, "@type": "Product", url: new URL(publicProductPath(item.id), origin).href, name: item.name, ...(item.description?.trim() ? { description: item.description } : {}), ...(item.category ? { category: item.category } : {}), ...(item.brand ? { brand: { "@type": "Brand", name: item.brand } } : {}), ...(images.length ? { image: images } : {}) }).replace(/</g, "\\u003c");
 }
