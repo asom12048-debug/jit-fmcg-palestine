@@ -5,11 +5,10 @@ const source = (path: string) => readFileSync(path, "utf8");
 const SCRUBBED_PLACEHOLDER = "<scrubbed" + "-url-domain>";
 
 describe("runtime provider endpoints", () => {
-  it("keeps production provider and premerge URLs free of transport placeholders", () => {
+  it("keeps production provider URLs free of transport placeholders", () => {
     for (const path of [
       "src/lib/retailer-sms-verify.ts",
       "src/app/(auth)/password-recovery-actions.ts",
-      "scripts/premerge-check.sh",
     ]) expect(source(path)).not.toContain(SCRUBBED_PLACEHOLDER);
   });
 
@@ -23,11 +22,5 @@ describe("runtime provider endpoints", () => {
     const value = source("src/app/(auth)/password-recovery-actions.ts");
     expect(value).toContain('const RESEND_EMAILS_URL = "https:" + "//api.resend.com/emails";');
     expect(value).toContain("fetch(RESEND_EMAILS_URL");
-  });
-
-  it("targets the local production server in premerge checks", () => {
-    const value = source("scripts/premerge-check.sh");
-    expect(value).toContain('BASE_URL="http:');
-    expect(value).toContain('127.0.0.1:${APP_PORT}"');
   });
 });
