@@ -1,0 +1,35 @@
+/* Zawada retail identity, deliberately isolated from operational workspaces. */
+.zawada-retailer{--zw-green:#173D35;--zw-stone:#F5F0E6;--zw-amber:#E5A043;--zw-ink:#202824;--zw-olive:#DDE6D7;font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;}
+.zawada-retailer .hasad-workspace{--hasad-green:var(--zw-green);--hasad-dark:var(--zw-green);--hasad-ink:var(--zw-ink);--hasad-surface:var(--zw-stone);background:var(--zw-stone);color:var(--zw-ink)}
+.zawada-retailer .hasad-rail,.zawada-retailer .hasad-top{background:var(--zw-green);color:var(--zw-stone)}
+.zawada-retailer .hasad-session{color:var(--zw-stone)}
+.zawada-retailer .hasad-rail nav a[aria-current=page],.zawada-retailer .hasad-rail nav a:hover{background:var(--zw-olive);color:var(--zw-green)}
+.zawada-retailer .hasad-content .btn-primary,.zawada-retailer .hasad-content .btn-primary:hover{background:var(--zw-green);border-color:var(--zw-green);color:var(--zw-stone)}
+.zawada-retailer .hasad-content .btn-secondary{border-color:var(--zw-green);color:var(--zw-green);background:#fff}
+.zawada-retailer .hasad-content :is(.product-card,.order-card,.card){background:#fff;border:1px solid var(--zw-olive);border-radius:16px;box-shadow:none;min-width:0}
+.zawada-retailer .hasad-content .wholesale-offers,.zawada-retailer .hasad-catalog .badge-success{background:var(--zw-amber);color:var(--zw-ink)}
+.zawada-retailer .hasad-catalog .product-visual,.zawada-retailer .hasad-catalog .product-card img{background:var(--zw-olive);color:var(--zw-green)}
+.zawada-retailer .hasad-catalog .product-copy strong{color:var(--zw-green);font-variant-numeric:tabular-nums}
+.zawada-retailer :is(a,button,input,select):focus-visible{outline:3px solid var(--zw-amber);outline-offset:2px}
+.zawada-retailer .hasad-catalog .wholesale-filters{grid-template-columns:repeat(2,minmax(0,1fr));box-shadow:none}
+.zawada-retailer .hasad-catalog .wholesale-filters label:first-child{grid-column:1/-1}
+.zawada-retailer .hasad-catalog input[type=search]{border-radius:999px;min-width:0;width:100%}
+@media(max-width:780px){
+.zawada-retailer .hasad-content{padding:12px 10px calc(88px + env(safe-area-inset-bottom));}
+.zawada-retailer .hasad-rail{padding:.65rem;gap:.4rem}
+.zawada-retailer .hasad-rail nav{position:fixed;inset-inline:0;bottom:0;z-index:40;background:#fff;border-top:1px solid var(--zw-olive);padding:6px 8px calc(6px + env(safe-area-inset-bottom));overflow-x:auto;display:flex;gap:4px;scrollbar-width:thin}
+.zawada-retailer .hasad-rail nav a{flex:0 0 auto;min-height:52px;min-width:64px;display:flex;flex-direction:column;justify-content:center;gap:3px;color:var(--zw-green);font-size:.72rem;padding:5px 9px}
+.zawada-retailer .hasad-rail nav a[aria-current=page]{background:var(--zw-olive);color:var(--zw-green);border-top:2px solid var(--zw-green)}
+.zawada-retailer .hasad-top{min-height:44px;border-radius:0 0 18px 18px}
+.zawada-retailer .hasad-catalog .wholesale-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.zawada-retailer .hasad-catalog .wholesale-grid>aside{position:static;display:flex;gap:6px;overflow:auto;border:0;background:transparent;padding:4px;max-width:100%}
+.zawada-retailer .hasad-catalog .wholesale-grid>aside h2{display:none}
+.zawada-retailer .hasad-catalog .wholesale-grid>aside button{flex:0 0 auto;white-space:nowrap;border-radius:999px;min-height:44px}
+.zawada-retailer .hasad-catalog .product-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.zawada-retailer .hasad-catalog .product-card{padding:8px;overflow-wrap:anywhere}
+.zawada-retailer .hasad-catalog .product-card img{max-width:100%;border-radius:12px}
+.zawada-retailer .hasad-catalog .product-copy h3{font-size:.95rem;line-height:1.5}
+.zawada-retailer .hasad-catalog .product-card .btn{white-space:normal;min-height:44px;font-size:.8rem}
+.zawada-retailer .catalog-mobile-cart{bottom:calc(72px + env(safe-area-inset-bottom));z-index:21}
+}
+@media print{.zawada-retailer .hasad-rail,.zawada-retailer .hasad-top{display:none}.zawada-retailer .hasad-content{padding:0;background:#fff}}
