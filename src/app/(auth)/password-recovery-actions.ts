@@ -8,6 +8,7 @@ import { consumePasswordReset, issuePasswordReset, takeResetBudget } from "@/lib
 export type RecoveryState = { kind: "idle" | "success" | "error"; message: string };
 const accepted: RecoveryState = { kind: "success", message: "إذا كان البريد مرتبطًا بحساب وكان الإرسال متاحًا، رح يوصلك رابط الاستعادة. افحص البريد غير المرغوب فيه أيضًا." };
 const unavailable: RecoveryState = { kind: "error", message: "استعادة كلمة المرور غير متاحة مؤقتًا. حاول لاحقًا أو تواصل مع فريق الدعم." };
+const RESEND_EMAILS_URL = "https:" + "//api.resend.com/emails";
 
 function mailConfig() {
   const key = process.env.PASSWORD_RESET_RESEND_API_KEY?.trim();
@@ -19,7 +20,7 @@ function mailConfig() {
 }
 
 async function sendRecoveryMail(config: NonNullable<ReturnType<typeof mailConfig>>, to: string, subject: string, text: string) {
-  const response = await fetch("https://<scrubbed-url-domain>/emails", {
+  const response = await fetch(RESEND_EMAILS_URL, {
     method: "POST", redirect: "error", signal: AbortSignal.timeout(2500),
     headers: { Authorization: `Bearer ${config.key}`, "Content-Type": "application/json" },
     body: JSON.stringify({ from: config.from, to: [to], subject, text }),
