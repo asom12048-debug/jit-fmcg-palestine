@@ -1,10 +1,11 @@
 import { requireRole } from "@/lib/authorize";
 import { HasadWorkspace } from "@/components/hasad-workspace";
 import "@/app/hasad-reference.css";
+import "./zawada.css";
 
 export default async function RetailerLayout({ children }: { children: React.ReactNode }) {
   await requireRole(["RETAILER"]);
-  return <HasadWorkspace brand="حصاد للأعمال" title="مساحة التاجر" links={[
+  return <div className="zawada-retailer"><HasadWorkspace brand="زوّادة" title="مساحة التاجر" links={[
     { href: "/retailer", label: "الرئيسية", icon: "home" },
     { href: "/retailer/catalog", label: "كتالوج المنتجات", icon: "box" },
     { href: "/retailer/cart", label: "سلة الطلب", icon: "receipt" },
@@ -14,5 +15,5 @@ export default async function RetailerLayout({ children }: { children: React.Rea
     { href: "/retailer/notifications", label: "الإشعارات", icon: "receipt" },
     { href: "/retailer/favorites", label: "مفضّلة الحساب", icon: "box" },
     { href: "/retailer/campaigns", label: "العروض المجدولة", icon: "chart" },
-  ]}>{children}</HasadWorkspace>;
+  ]}>{children}</HasadWorkspace></div>;
 }
