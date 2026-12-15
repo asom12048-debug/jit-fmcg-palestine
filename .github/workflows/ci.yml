@@ -58,6 +58,8 @@ jobs:
         run: npm ci --prefer-offline --ignore-scripts --no-audit --no-fund
       - name: Generate Prisma Client explicitly
         run: npm run db:generate
+      - name: Lint
+        run: npm run lint
       - name: Test Prisma Client fingerprint with coverage
         run: npm run test:coverage:prisma-fingerprint
       - name: Upload Prisma fingerprint coverage
