@@ -19,6 +19,9 @@ try {
     throw new Error(`Expected the unused-import fixture to fail with @typescript-eslint/no-unused-vars.\n${output}`);
   }
 
+  // Remove the intentional violation before checking the clean repository tree.
+  await rm(temporaryDirectory, { recursive: true, force: true });
+
   const cleanGate = spawnSync(
     process.execPath,
     ['./node_modules/eslint/bin/eslint.js', '.', '--max-warnings=0'],
