@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
+import { ZawadaAuthHero } from "@/components/zawada-auth-hero";
 import { activateFieldShop } from "./actions";
 
 export default function ActivateShopPage() {
@@ -14,5 +15,22 @@ export default function ActivateShopPage() {
   try { const ok = await activateFieldShop(String(data.get("email") ?? "").trim().toLowerCase(), String(data.get("temporary") ?? "").trim(), password); setDone(ok); setStatus(ok ? "تم تفعيل حسابك. سجّل الدخول بكلمة المرور الجديدة." : "تعذّر التفعيل. تحقق من البيانات أو استرجع الحساب برقم الجوال."); }
   catch { setStatus("تعذّر التفعيل الآن."); } finally { setBusy(false); }
  }
- return <main className="store-page" style={{ maxWidth: "38rem", marginInline: "auto", padding: "1rem" }}><h1>تفعيل حساب محل</h1><p>استخدم بيانات التفعيل التي أعطاك إياها المندوب، ثم اختر كلمة مرور خاصة فيك.</p>{!done && <form className="card" style={{ display: "grid", gap: ".7rem" }} onSubmit={submit}><label>اسم الدخول من المندوب<input type="email" name="email" autoComplete="username" dir="ltr" required maxLength={100} /></label><label>كلمة التفعيل المؤقتة<input name="temporary" type="password" autoComplete="off" required minLength={32} maxLength={32} /></label><label>كلمة المرور الجديدة<input name="password" type="password" autoComplete="new-password" minLength={10} maxLength={72} required /></label><label>إعادة كلمة المرور<input name="repeat" type="password" autoComplete="new-password" minLength={10} maxLength={72} required /></label><button className="btn btn-primary" disabled={busy}>فعّل الحساب</button></form>}<p role="status">{status}</p><p><Link href="/login">تسجيل الدخول</Link> · <Link href="/forgot-password">نسيت كلمة المرور؟</Link></p></main>;
+ return (
+  <main className="login-page hasad-login auth-flow-page" dir="rtl">
+   <ZawadaAuthHero title="تفعيل حساب محل" description="استخدم بيانات التفعيل التي أعطاك إياها المندوب، ثم اختر كلمة مرور خاصة فيك." />
+   <section className="login-panel auth-flow-panel" aria-label="تفعيل حساب محل">
+    <div className="login-card auth-flow-card">
+     {!done && <form className="auth-flow-form" onSubmit={submit}>
+      <label>اسم الدخول من المندوب<input type="email" name="email" autoComplete="username" dir="ltr" required maxLength={100} /></label>
+      <label>كلمة التفعيل المؤقتة<input name="temporary" type="password" autoComplete="off" required minLength={32} maxLength={32} /></label>
+      <label>كلمة المرور الجديدة<input name="password" type="password" autoComplete="new-password" minLength={10} maxLength={72} required /></label>
+      <label>إعادة كلمة المرور<input name="repeat" type="password" autoComplete="new-password" minLength={10} maxLength={72} required /></label>
+      <button className="btn btn-primary" disabled={busy}>{busy ? "جارٍ التفعيل…" : "فعّل الحساب"}</button>
+     </form>}
+     <p role="status" aria-live="polite">{status}</p>
+     <p className="auth-flow-links"><Link href="/login">تسجيل الدخول</Link><Link href="/forgot-password">نسيت كلمة المرور؟</Link></p>
+    </div>
+   </section>
+  </main>
+ );
 }

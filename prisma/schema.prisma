@@ -37,6 +37,7 @@ enum CashTransactionType {
 }
 
 model User {
+  deliveryRuns DeliveryRun[]
   id String @id @default(cuid())
   email String @unique
   passwordHash String
@@ -73,6 +74,7 @@ model RetailerStore {
   @@index([isActive])
 }
 model Supplier {
+  purchaseOrders PurchaseOrder[]
   id String @id @default(cuid())
   name String
   phone String?
@@ -83,6 +85,15 @@ model Supplier {
   updatedAt DateTime @updatedAt
 }
 model Product {
+  units ProductUnit[]
+  inventoryLots InventoryLot[]
+  stockBalances StockBalance[]
+  stockMovements StockMovement[]
+  purchaseOrderItems PurchaseOrderItem[]
+  receiptItems GoodsReceiptItem[]
+  cycleCountLines CycleCountLine[]
+  fulfillmentAllocations FulfillmentAllocation[]
+  deliveryItems DeliveryItem[]
   id String @id @default(cuid())
   sku String @unique
   name String
@@ -122,6 +133,8 @@ model DriverShift {
   @@index([driverId, status])
 }
 model Order {
+  fulfillment OrderFulfillment?
+  deliveryStop DeliveryStop?
   id String @id @default(cuid())
   retailerId String
   retailer RetailerStore @relation(fields: [retailerId], references: [id], onDelete: Restrict)
@@ -146,6 +159,8 @@ model Order {
   @@index([status, createdAt])
 }
 model OrderItem {
+  fulfillmentAllocations FulfillmentAllocation[]
+  deliveryItems DeliveryItem[]
   id String @id @default(cuid())
   orderId String
   productId String
@@ -197,4 +212,422 @@ model CashAlert {
   resolvedAt DateTime?
   @@index([shiftId])
   @@index([isResolved, createdAt])
+}
+
+// --- OPERATIONS DOMAINS (generated; do not edit below) ---
+enum WarehouseStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum LocationType {
+  RECEIVING
+  STORAGE
+  PICKING
+  STAGING
+  QUARANTINE
+  DAMAGED
+}
+
+enum StockBucket {
+  AVAILABLE
+  RESERVED
+  PICKED
+  LOADED
+  QUARANTINE
+  DAMAGED
+}
+
+enum StockMovementType {
+  PURCHASE_RECEIPT
+  RESERVATION
+  RESERVATION_RELEASE
+  PICK
+  LOAD
+  DELIVERY
+  DELIVERY_RETURN
+  CUSTOMER_RETURN
+  DAMAGE
+  EXPIRY
+  TRANSFER_OUT
+  TRANSFER_IN
+  ADJUSTMENT_IN
+  ADJUSTMENT_OUT
+}
+
+enum PurchaseOrderStatus {
+  DRAFT
+  APPROVED
+  PARTIALLY_RECEIVED
+  RECEIVED
+  CANCELLED
+}
+
+enum GoodsReceiptStatus {
+  DRAFT
+  POSTED
+  REVERSED
+}
+
+enum CountStatus {
+  DRAFT
+  IN_PROGRESS
+  REVIEW
+  POSTED
+  CANCELLED
+}
+
+model Warehouse {
+  fulfillments OrderFulfillment[]
+  deliveryRuns DeliveryRun[]
+  id String @id @default(cuid())
+  code String @unique
+  name String
+  city String
+  address String?
+  status WarehouseStatus @default(ACTIVE)
+  locations WarehouseLocation[]
+  lots InventoryLot[]
+  balances StockBalance[]
+  movements StockMovement[]
+  purchaseOrders PurchaseOrder[]
+  receipts GoodsReceipt[]
+  counts CycleCount[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([city, status])
+}
+
+model WarehouseLocation {
+  fulfillmentAllocations FulfillmentAllocation[]
+  id String @id @default(cuid())
+  warehouseId String
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  code String
+  name String
+  type LocationType @default(STORAGE)
+  isActive Boolean @default(true)
+  balances StockBalance[]
+  movements StockMovement[]
+  countLines CycleCountLine[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([warehouseId, code])
+  @@index([warehouseId, type, isActive])
+}
+
+model ProductUnit {
+  id String @id @default(cuid())
+  productId String
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  code String
+  name String
+  barcode String? @unique
+  baseQuantity Int
+  isPurchaseUnit Boolean @default(false)
+  isSaleUnit Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([productId, code])
+  @@index([productId, isSaleUnit])
+}
+
+model InventoryLot {
+  fulfillmentAllocations FulfillmentAllocation[]
+  id String @id @default(cuid())
+  warehouseId String
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  productId String
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  lotNumber String
+  manufacturedAt DateTime?
+  expiresAt DateTime?
+  unitCost Decimal @db.Decimal(14,4)
+  isBlocked Boolean @default(false)
+  balances StockBalance[]
+  movements StockMovement[]
+  receiptItems GoodsReceiptItem[]
+  countLines CycleCountLine[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([warehouseId, productId, lotNumber])
+  @@index([productId, expiresAt])
+  @@index([warehouseId, isBlocked])
+}
+
+model StockBalance {
+  id String @id @default(cuid())
+  warehouseId String
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  locationId String
+  location WarehouseLocation @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  productId String
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  lotId String?
+  lot InventoryLot? @relation(fields: [lotId], references: [id], onDelete: Restrict)
+  bucket StockBucket
+  quantity Int @default(0)
+  version Int @default(0)
+  updatedAt DateTime @updatedAt
+  @@unique([locationId, productId, lotId, bucket])
+  @@index([warehouseId, productId, bucket])
+  @@index([productId, quantity])
+}
+
+model StockMovement {
+  id String @id @default(cuid())
+  warehouseId String
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  locationId String
+  location WarehouseLocation @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  productId String
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  lotId String?
+  lot InventoryLot? @relation(fields: [lotId], references: [id], onDelete: Restrict)
+  type StockMovementType
+  bucket StockBucket
+  quantity Int
+  balanceBefore Int
+  balanceAfter Int
+  referenceType String
+  referenceId String
+  idempotencyKey String @unique
+  actorId String
+  reason String?
+  createdAt DateTime @default(now())
+  @@index([warehouseId, createdAt])
+  @@index([productId, createdAt])
+  @@index([referenceType, referenceId])
+}
+
+model PurchaseOrder {
+  id String @id @default(cuid())
+  number String @unique
+  supplierId String
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  warehouseId String
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  status PurchaseOrderStatus @default(DRAFT)
+  expectedAt DateTime?
+  notes String?
+  items PurchaseOrderItem[]
+  receipts GoodsReceipt[]
+  createdById String
+  approvedById String?
+  approvedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([supplierId, status])
+  @@index([warehouseId, expectedAt])
+}
+
+model PurchaseOrderItem {
+  id String @id @default(cuid())
+  purchaseOrderId String
+  purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  productId String
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  orderedQuantity Int
+  receivedQuantity Int @default(0)
+  unitCost Decimal @db.Decimal(14,4)
+  @@unique([purchaseOrderId, productId])
+}
+
+model GoodsReceipt {
+  id String @id @default(cuid())
+  number String @unique
+  supplierDocumentNumber String?
+  purchaseOrderId String
+  purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
+  warehouseId String
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  receivingLocationId String
+  status GoodsReceiptStatus @default(DRAFT)
+  items GoodsReceiptItem[]
+  idempotencyKey String @unique
+  createdById String
+  postedById String?
+  postedAt DateTime?
+  reversedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([purchaseOrderId, supplierDocumentNumber])
+  @@index([warehouseId, status, createdAt])
+}
+
+model GoodsReceiptItem {
+  id String @id @default(cuid())
+  receiptId String
+  receipt GoodsReceipt @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+  productId String
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  lotId String?
+  lot InventoryLot? @relation(fields: [lotId], references: [id], onDelete: Restrict)
+  acceptedQuantity Int
+  rejectedQuantity Int @default(0)
+  rejectionReason String?
+  unitCost Decimal @db.Decimal(14,4)
+  @@index([receiptId, productId])
+}
+
+model CycleCount {
+  id String @id @default(cuid())
+  number String @unique
+  warehouseId String
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  status CountStatus @default(DRAFT)
+  blindCount Boolean @default(true)
+  lines CycleCountLine[]
+  assignedToId String?
+  createdById String
+  reviewedById String?
+  postedById String?
+  startedAt DateTime?
+  postedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([warehouseId, status, createdAt])
+}
+
+model CycleCountLine {
+  id String @id @default(cuid())
+  cycleCountId String
+  cycleCount CycleCount @relation(fields: [cycleCountId], references: [id], onDelete: Cascade)
+  locationId String
+  location WarehouseLocation @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  productId String
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  lotId String?
+  lot InventoryLot? @relation(fields: [lotId], references: [id], onDelete: Restrict)
+  systemQuantity Int
+  countedQuantity Int?
+  variance Int?
+  reasonCode String?
+  notes String?
+  countedById String?
+  countedAt DateTime?
+  @@unique([cycleCountId, locationId, productId, lotId])
+  @@index([cycleCountId, variance])
+}
+
+enum FulfillmentStatus {
+  PENDING
+  RESERVED
+  PICKING
+  PICKED
+  LOADED
+  DELIVERED
+  CANCELLED
+}
+
+model OrderFulfillment {
+  id String @id @default(cuid())
+  orderId String @unique
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  warehouseId String
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  status FulfillmentStatus @default(PENDING)
+  allocations FulfillmentAllocation[]
+  reservedById String?
+  reservedAt DateTime?
+  pickedById String?
+  pickedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([warehouseId, status, createdAt])
+}
+
+model FulfillmentAllocation {
+  id String @id @default(cuid())
+  fulfillmentId String
+  fulfillment OrderFulfillment @relation(fields: [fulfillmentId], references: [id], onDelete: Cascade)
+  orderItemId String
+  orderItem OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  productId String
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  locationId String
+  location WarehouseLocation @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  lotId String?
+  lot InventoryLot? @relation(fields: [lotId], references: [id], onDelete: Restrict)
+  reservedQuantity Int
+  pickedQuantity Int @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([fulfillmentId, orderItemId, locationId, lotId])
+  @@index([fulfillmentId, productId])
+}
+
+enum DeliveryStatus {
+  PLANNED
+  LOADED
+  OUT_FOR_DELIVERY
+  DELIVERED
+  PARTIALLY_DELIVERED
+  FAILED
+  CLOSED
+}
+
+enum PaymentMethod {
+  CASH
+  BANK_TRANSFER
+  CREDIT
+}
+
+model DeliveryRun {
+  id String @id @default(cuid())
+  number String @unique
+  warehouseId String
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  driverId String
+  driver User @relation(fields: [driverId], references: [id], onDelete: Restrict)
+  status DeliveryStatus @default(PLANNED)
+  stops DeliveryStop[]
+  loadedById String?
+  loadedAt DateTime?
+  departedAt DateTime?
+  closedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([warehouseId, status, createdAt])
+  @@index([driverId, status])
+}
+
+model DeliveryStop {
+  id String @id @default(cuid())
+  runId String
+  run DeliveryRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  orderId String @unique
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  sequence Int
+  status DeliveryStatus @default(PLANNED)
+  deliveredItems DeliveryItem[]
+  recipientName String?
+  proofCode String?
+  signatureData String?
+  proofImageUrl String?
+  latitude Decimal? @db.Decimal(10,7)
+  longitude Decimal? @db.Decimal(10,7)
+  paymentMethod PaymentMethod?
+  amountCollected Decimal @default(0) @db.Decimal(14,2)
+  failureReason String?
+  deliveredAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([runId, sequence])
+  @@index([runId, status])
+}
+
+model DeliveryItem {
+  id String @id @default(cuid())
+  stopId String
+  stop DeliveryStop @relation(fields: [stopId], references: [id], onDelete: Cascade)
+  orderItemId String
+  orderItem OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  productId String
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  loadedQuantity Int
+  deliveredQuantity Int @default(0)
+  returnedQuantity Int @default(0)
+  damagedQuantity Int @default(0)
+  @@unique([stopId, orderItemId])
 }

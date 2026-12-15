@@ -4,7 +4,7 @@ import Link from "next/link";
 import { signIn } from "next-auth/react";
 import { useState } from "react";
 import { toast } from "sonner";
-import "./hasad-login.css";
+import { ZawadaAuthHero } from "@/components/zawada-auth-hero";
 
 export default function LoginPage() {
   const [loading, setLoading] = useState(false);
@@ -31,7 +31,7 @@ export default function LoginPage() {
     } finally { setLoading(false); }
   }
   return <main className="login-page hasad-login" dir="rtl">
-    <section className="login-intro hasad-login-intro" aria-labelledby="hasad-login-title"><div className="hasad-login-brand"><span aria-hidden="true"/><strong>حصاد للأعمال</strong></div><h1 id="hasad-login-title">بوابة توريد الجملة</h1><p>لأصحاب السوبر ماركت والمتاجر</p></section>
+    <ZawadaAuthHero title="بوابة توريد الجملة" description="لأصحاب السوبر ماركت والمتاجر" />
     <section className="login-panel" aria-label="تسجيل الدخول"><form onSubmit={submit} className="login-card" aria-busy={loading}>
       <div><h2>تسجيل الدخول</h2><p className="login-help">استخدم رقم الجوال أو البريد المسجّل. إذا سلّمك المندوب بيانات مؤقتة، اختر تفعيل حساب محل أولًا.</p></div>{error && <div className="login-error" role="alert">{error}</div>}
       <div><label htmlFor="email">رقم الجوال أو البريد الإلكتروني</label><input id="email" name="email" type="text" dir="ltr" autoComplete="username" maxLength={254} required disabled={loading} /></div>

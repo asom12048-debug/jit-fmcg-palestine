@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LogoutButton } from "./logout-button";
 import { BoxIcon, ChartIcon, HomeIcon, ReceiptIcon, ShieldIcon, TruckIcon } from "./ui/icons";
 import { currentWorkspaceLink, workspaceGroup, workspaceSearch, workspaceShortcuts, type WorkspaceKind } from "@/lib/workspace-navigation";
@@ -18,18 +18,71 @@ const introductions: Record<WorkspaceKind, string> = {
 
 function NavigationLink({ item, current, onClick }: { item: NavItem; current?: string; onClick?: () => void }) {
  const Icon = icons[item.icon];
- return <Link href={item.href} aria-current={current === item.href ? "page" : undefined} onClick={onClick}><Icon aria-hidden="true"/><span>{item.label}</span></Link>;
+ return <Link href={item.href} aria-label={item.label} aria-current={current === item.href ? "page" : undefined} onClick={onClick}><Icon aria-hidden="true"/><span>{item.label}</span></Link>;
 }
 
 function Brand({ href, children }: { href: string; children: string }) {
  return <Link href={href} className="hasad-brand"><span className="hasad-leaf" aria-hidden="true"/><span>{children}</span></Link>;
 }
 
-export function HasadWorkspace({ title, brand, links, children }: { title: string; brand: string; links: NavItem[]; children: React.ReactNode }) {
+export function HasadWorkspace({ title, brand, links, children, variant = "standard" }: { title: string; brand: string; links: NavItem[]; children: React.ReactNode; variant?: "standard" | "retailer" }) {
  const pathname = usePathname();
  const home = links[0]?.href ?? "/";
  const kind: WorkspaceKind | undefined = home === "/admin" ? "admin" : home === "/accounting/overview" || home === "/accounting" ? "accounting" : home === "/driver" ? "field" : undefined;
  const current = currentWorkspaceLink(pathname, links);
+ const [moreOpen, setMoreOpen] = useState(false);
+ const moreToggle = useRef<HTMLButtonElement>(null);
+ useEffect(() => setMoreOpen(false), [pathname]);
+ useEffect(() => {
+  if (!moreOpen) return;
+  function closeOnEscape(event: KeyboardEvent) {
+   if (event.key !== "Escape") return;
+   setMoreOpen(false);
+   moreToggle.current?.focus();
+  }
+  document.addEventListener("keydown", closeOnEscape);
+  return () => document.removeEventListener("keydown", closeOnEscape);
+ }, [moreOpen]);
+ if (variant === "retailer") {
+  const primaryHrefs = new Set([home, "/retailer/catalog", "/retailer/cart", "/retailer/orders"]);
+  const primary = links.filter(item => primaryHrefs.has(item.href));
+  const secondary = links.filter(item => !primaryHrefs.has(item.href));
+  return <div className="hasad-workspace retailer-workspace" dir="rtl">
+   <a className="skip-link" href="#main-content">انتقل إلى المحتوى</a>
+   <aside className="retailer-rail">
+    <Brand href={home}>{brand}</Brand>
+    <p className="retailer-nav-label">مساحة التاجر</p>
+    <nav aria-label="التنقل الرئيسي">{links.map(item => <NavigationLink key={item.href} item={item} current={current?.href}/>)}</nav>
+    <div className="hasad-exit"><LogoutButton/></div>
+   </aside>
+   <div className="retailer-body">
+    <header className="retailer-topbar">
+     <div className="retailer-topbar-context">
+      <span className="retailer-mobile-brand"><Brand href={home}>{brand}</Brand></span>
+      <div><span>مساحة التاجر</span><strong>{current?.label ?? title}</strong></div>
+     </div>
+     <div className="retailer-topbar-actions">
+      <Link href="/retailer/catalog" aria-label="الكتالوج"><BoxIcon aria-hidden="true"/><span>الكتالوج</span></Link>
+      <Link href="/retailer/cart" aria-label="سلة الطلب"><ReceiptIcon aria-hidden="true"/><span>سلة الطلب</span></Link>
+     </div>
+    </header>
+    <main id="main-content" className="hasad-content retailer-content" tabIndex={-1}>{children}</main>
+   </div>
+   <nav className="retailer-mobile-nav" aria-label="التنقل السريع">
+    {primary.map(item => <NavigationLink key={item.href} item={item} current={current?.href}/>)}
+    {secondary.length > 0 && <button ref={moreToggle} className="retailer-more-toggle" type="button" aria-expanded={moreOpen} aria-controls="retailer-more-links" onClick={() => setMoreOpen(value => !value)}>
+     <ChartIcon aria-hidden="true"/><span>المزيد</span>
+    </button>}
+   </nav>
+   {moreOpen && secondary.length > 0 && <div className="retailer-more-layer" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setMoreOpen(false); }}>
+    <section id="retailer-more-links" className="retailer-more-panel" aria-label="أقسام إضافية">
+     <div className="retailer-more-heading"><strong>أقسام مساحة التاجر</strong><button type="button" onClick={() => { setMoreOpen(false); moreToggle.current?.focus(); }}>إغلاق</button></div>
+     <nav aria-label="أقسام إضافية">{secondary.map(item => <NavigationLink key={item.href} item={item} current={current?.href} onClick={() => setMoreOpen(false)}/>)}</nav>
+     <div className="retailer-more-logout"><LogoutButton/></div>
+    </section>
+   </div>}
+  </div>;
+ }
  const shortcuts = kind && pathname === home ? workspaceShortcuts[kind].flatMap(href => links.filter(item => item.href === href)) : [];
  return <div className="hasad-workspace" data-ops-workspace={kind} dir="rtl">
   <a className="skip-link" href="#main-content">انتقل إلى المحتوى</a>
@@ -52,6 +105,15 @@ function OperationsRail({ kind, brand, links, home, current, pathname }: { kind:
  const [query, setQuery] = useState("");
  const [open, setOpen] = useState(false);
  const toggle = useRef<HTMLButtonElement>(null);
+ const mobilePrimary = kind === "field"
+  ? links.filter(item => item.href === home || item.href === "/driver/locations")
+  : kind === "accounting"
+   ? links.filter(item => item.href === home || item.href === "/accounting/receivables" || item.href === "/accounting/shifts").map(item => ({
+    ...item,
+    label: item.href === home ? "المتابعة" : item.href === "/accounting/receivables" ? "الذمم" : "الورديات",
+   }))
+   : [];
+ const mobileNavigationClass = kind === "field" ? "field-mobile-nav" : kind === "accounting" ? "accounting-mobile-nav" : null;
  const search = workspaceSearch(query);
  const groups = new Map<string, NavItem[]>();
  let matches = 0;
@@ -69,7 +131,11 @@ function OperationsRail({ kind, brand, links, home, current, pathname }: { kind:
   toggle.current.focus();
  }
  return <aside className="hasad-rail" onKeyDown={event => { if (open && event.key === "Escape") closeMobile(); }}>
-  <div className="ops-rail-heading"><Brand href={home}>{brand}</Brand><button ref={toggle} type="button" className="ops-nav-toggle" aria-expanded={open} aria-controls="workspace-navigation" onClick={() => setOpen(value => !value)}>{open ? "إغلاق القائمة" : "القائمة"}</button></div>
+  <div className="ops-rail-heading"><Brand href={home}>{brand}</Brand>{kind === "admin" && <button ref={toggle} type="button" className="ops-nav-toggle" aria-expanded={open} aria-controls="workspace-navigation" onClick={() => setOpen(value => !value)}>{open ? "إغلاق القائمة" : "القائمة"}</button>}</div>
+  {mobileNavigationClass && <nav className={mobileNavigationClass} aria-label={kind === "field" ? "التنقل الميداني" : "التنقل المالي"}>
+   {mobilePrimary.map(item => <NavigationLink key={item.href} item={item} current={current} onClick={closeMobile}/>)}
+   <button ref={toggle} type="button" aria-expanded={open} aria-controls="workspace-navigation" onClick={() => setOpen(value => !value)}><ChartIcon aria-hidden="true"/><span>{open ? "إغلاق القائمة" : "القائمة"}</span></button>
+  </nav>}
   <div id="workspace-navigation" className="ops-nav-panel" data-open={open}>
    <div className="ops-nav-search"><label htmlFor="workspace-search">بحث في أقسام المساحة</label><div><input id="workspace-search" type="search" value={query} maxLength={80} onChange={event => setQuery(event.target.value)} placeholder="مثال: التقارير"/></div></div>
    <nav aria-label="التنقل الرئيسي">{Array.from(groups, ([group, items]) => <div className="ops-nav-group" key={group}><p>{group}</p>{items.map(item => <NavigationLink key={item.href} item={item} current={current} onClick={item.href === pathname ? closeMobile : undefined}/>)}</div>)}</nav>

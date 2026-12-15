@@ -7,6 +7,7 @@ import { catalogProductPath } from "@/lib/catalog-product-path";
 import { changeCatalogFavorite } from "@/lib/hasad-catalog-favorite-action";
 import { CatalogImage } from "./catalog-product-media";
 import { CatalogGalleryView } from "./catalog-gallery-view";
+import { BoxIcon } from "./ui/icons";
 import { QuantityStepper } from "./ui/quantity-stepper";
 import "./hasad-catalog.css";
 
@@ -33,7 +34,7 @@ export function WholesaleCatalog({ products, title, initialId, favoriteIds }: { 
       <div className="hasad-catalog-tools"><p aria-live="polite"><strong>{rows.length.toLocaleString("ar-PS")}</strong> صنف متاح</p><button type="button" className="btn btn-secondary" aria-pressed={onlyFavorites} onClick={() => setOnlyFavorites(value => !value)}>المفضلة فقط</button></div><p className="sr-only" role="status">{status}</p>{favoriteError && <p className="inline-alert danger" role="alert">{favoriteError}</p>}
       {rows.length ? <div className="product-grid">{rows.map(p => { const qty = counts[p.id] ?? 0; const favorite = favorites.has(p.id); const base = Number(p.wholesalePrice), current = Number(p.netPrice); const discounted = Number(p.discountPercentage) > 0; const detailPath = catalogProductPath(p.id); return <article className="product-card" key={p.id}>
           <div className="product-visual"><button type="button" className="hasad-favorite" aria-pressed={favorite} aria-label={`المفضلة: ${p.name}`} disabled={favoritePending} onClick={() => toggleFavorite(p)}>{favorite ? "♥" : "♡"}</button><span>{p.brand || p.category}</span>{discounted && <span className="badge badge-success">خصم {p.discountPercentage}%</span>}</div>
-          <CatalogGalleryView name={p.name} photos={[...(p.imageUrl ? [p.imageUrl] : []), ...(p.galleryUrls ?? [])]} />
+          {p.imageUrl || p.galleryUrls?.length ? <CatalogGalleryView name={p.name} photos={[...(p.imageUrl ? [p.imageUrl] : []), ...(p.galleryUrls ?? [])]} /> : <div className="hasad-product-placeholder" aria-label={`لا تتوفر صورة لـ ${p.name}`}><BoxIcon aria-hidden="true"/><span>الصورة غير متوفرة</span></div>}
           <div className="product-copy"><h3><Link href={detailPath} prefetch={false}>{p.name}</Link></h3><p>{p.unitSize} · <bdi>{p.sku}</bdi></p>{p.brandImageUrl && <CatalogImage key={p.brandImageUrl} src={p.brandImageUrl} alt="" width={64} height={32} />}{p.description && <p style={{ overflowWrap: "anywhere" }}>{p.description}</p>}{discounted && Number.isFinite(base) && base > current && <p>قبل الخصم: <del><bdi>{money.format(base)}</bdi></del></p>}<strong><bdi>{money.format(current)}</bdi></strong>{Number(p.cashbackPercentage) > 0 && <p>مكافآت {p.cashbackPercentage}%</p>}</div>
           <Link className="btn btn-secondary" href={detailPath} prefetch={false} aria-label={`تفاصيل الصنف: ${p.name}`}>تفاصيل الصنف</Link>
           {qty ? <QuantityStepper value={qty} label={p.name} max={MAX_CART_QUANTITY} onChange={value => setQuantity(p, value)}/> : <button className="btn btn-primary" type="button" onClick={() => setQuantity(p, 1)}>أضف للسلة</button>}

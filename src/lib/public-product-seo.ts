@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { publicProductPath } from "./public-product-path";
 
 type ProductSeo = { id: string; name: string; description: string | null; category: string; unitSize: string; brand: string | null; photos: string[] };
-const siteName = "حصاد للأعمال";
+const siteName = "زوّادة | Zawada";
 const SCHEMA_ORG_CONTEXT = "https:" + "//schema.org";
 export function publicSiteOrigin(value: string | undefined): URL | undefined {
   if (!value) return;

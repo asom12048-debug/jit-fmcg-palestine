@@ -1,35 +1,2109 @@
-/* Zawada retail identity, deliberately isolated from operational workspaces. */
-.zawada-retailer{--zw-green:#173D35;--zw-stone:#F5F0E6;--zw-amber:#E5A043;--zw-ink:#202824;--zw-olive:#DDE6D7;font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;}
-.zawada-retailer .hasad-workspace{--hasad-green:var(--zw-green);--hasad-dark:var(--zw-green);--hasad-ink:var(--zw-ink);--hasad-surface:var(--zw-stone);background:var(--zw-stone);color:var(--zw-ink)}
-.zawada-retailer .hasad-rail,.zawada-retailer .hasad-top{background:var(--zw-green);color:var(--zw-stone)}
-.zawada-retailer .hasad-session{color:var(--zw-stone)}
-.zawada-retailer .hasad-rail nav a[aria-current=page],.zawada-retailer .hasad-rail nav a:hover{background:var(--zw-olive);color:var(--zw-green)}
-.zawada-retailer .hasad-content .btn-primary,.zawada-retailer .hasad-content .btn-primary:hover{background:var(--zw-green);border-color:var(--zw-green);color:var(--zw-stone)}
-.zawada-retailer .hasad-content .btn-secondary{border-color:var(--zw-green);color:var(--zw-green);background:#fff}
-.zawada-retailer .hasad-content :is(.product-card,.order-card,.card){background:#fff;border:1px solid var(--zw-olive);border-radius:16px;box-shadow:none;min-width:0}
-.zawada-retailer .hasad-content .wholesale-offers,.zawada-retailer .hasad-catalog .badge-success{background:var(--zw-amber);color:var(--zw-ink)}
-.zawada-retailer .hasad-catalog .product-visual,.zawada-retailer .hasad-catalog .product-card img{background:var(--zw-olive);color:var(--zw-green)}
-.zawada-retailer .hasad-catalog .product-copy strong{color:var(--zw-green);font-variant-numeric:tabular-nums}
-.zawada-retailer :is(a,button,input,select):focus-visible{outline:3px solid var(--zw-amber);outline-offset:2px}
-.zawada-retailer .hasad-catalog .wholesale-filters{grid-template-columns:repeat(2,minmax(0,1fr));box-shadow:none}
-.zawada-retailer .hasad-catalog .wholesale-filters label:first-child{grid-column:1/-1}
-.zawada-retailer .hasad-catalog input[type=search]{border-radius:999px;min-width:0;width:100%}
-@media(max-width:780px){
-.zawada-retailer .hasad-content{padding:12px 10px calc(88px + env(safe-area-inset-bottom));}
-.zawada-retailer .hasad-rail{padding:.65rem;gap:.4rem}
-.zawada-retailer .hasad-rail nav{position:fixed;inset-inline:0;bottom:0;z-index:40;background:#fff;border-top:1px solid var(--zw-olive);padding:6px 8px calc(6px + env(safe-area-inset-bottom));overflow-x:auto;display:flex;gap:4px;scrollbar-width:thin}
-.zawada-retailer .hasad-rail nav a{flex:0 0 auto;min-height:52px;min-width:64px;display:flex;flex-direction:column;justify-content:center;gap:3px;color:var(--zw-green);font-size:.72rem;padding:5px 9px}
-.zawada-retailer .hasad-rail nav a[aria-current=page]{background:var(--zw-olive);color:var(--zw-green);border-top:2px solid var(--zw-green)}
-.zawada-retailer .hasad-top{min-height:44px;border-radius:0 0 18px 18px}
-.zawada-retailer .hasad-catalog .wholesale-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
-.zawada-retailer .hasad-catalog .wholesale-grid>aside{position:static;display:flex;gap:6px;overflow:auto;border:0;background:transparent;padding:4px;max-width:100%}
-.zawada-retailer .hasad-catalog .wholesale-grid>aside h2{display:none}
-.zawada-retailer .hasad-catalog .wholesale-grid>aside button{flex:0 0 auto;white-space:nowrap;border-radius:999px;min-height:44px}
-.zawada-retailer .hasad-catalog .product-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-.zawada-retailer .hasad-catalog .product-card{padding:8px;overflow-wrap:anywhere}
-.zawada-retailer .hasad-catalog .product-card img{max-width:100%;border-radius:12px}
-.zawada-retailer .hasad-catalog .product-copy h3{font-size:.95rem;line-height:1.5}
-.zawada-retailer .hasad-catalog .product-card .btn{white-space:normal;min-height:44px;font-size:.8rem}
-.zawada-retailer .catalog-mobile-cart{bottom:calc(72px + env(safe-area-inset-bottom));z-index:21}
+.zawada-retailer {
+  --zw-green: #176347;
+  --zw-green-deep: #123b30;
+  --zw-green-dark: #0e3027;
+  --zw-green-soft: #e8f2ed;
+  --zw-stone: #f7f8f5;
+  --zw-paper: #fff;
+  --zw-amber: #dc9847;
+  --zw-ink: #1e2b26;
+  --zw-muted: #718078;
+  --zw-olive: #e3ebe5;
+  --zw-line: #e6ebe7;
+  --zw-shadow: 0 12px 32px rgb(22 57 47 / 7%);
+  font-family: "IBM Plex Sans Arabic", "Noto Sans Arabic", "Segoe UI", Tahoma, sans-serif;
 }
-@media print{.zawada-retailer .hasad-rail,.zawada-retailer .hasad-top{display:none}.zawada-retailer .hasad-content{padding:0;background:#fff}}
+
+.zawada-retailer .retailer-workspace {
+  display: grid;
+  grid-template-columns: 252px minmax(0, 1fr);
+  min-height: 100vh;
+  background: var(--zw-stone);
+  color: var(--zw-ink);
+}
+
+.zawada-retailer .retailer-rail {
+  position: sticky;
+  inset-block-start: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  height: 100vh;
+  padding: 22px 16px 18px;
+  overflow: auto;
+  border-inline-end: 1px solid var(--zw-line);
+  background: var(--zw-paper);
+}
+
+.zawada-retailer .retailer-rail .hasad-brand {
+  gap: 11px;
+  padding: 7px;
+  color: var(--zw-green-deep);
+  font-size: 17px;
+}
+
+.zawada-retailer .retailer-rail .hasad-leaf {
+  width: 42px;
+  height: 42px;
+  flex-basis: 42px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--zw-green-deep) url("/zawada-mark.svg") center / contain no-repeat;
+  transform: none;
+}
+
+.zawada-retailer .retailer-nav-label {
+  margin: 3px 8px -10px;
+  color: #97a39c;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.zawada-retailer .retailer-rail nav {
+  display: grid;
+  gap: 4px;
+}
+
+.zawada-retailer .retailer-rail nav a {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 46px;
+  padding: 8px 11px;
+  border-radius: 12px;
+  color: #59685f;
+  font-size: 12px;
+  font-weight: 650;
+  text-decoration: none;
+  transition: background .16s ease, color .16s ease;
+}
+
+.zawada-retailer .retailer-rail nav a svg {
+  width: 19px;
+  height: 19px;
+  color: #7d8c83;
+}
+
+.zawada-retailer .retailer-rail nav a[aria-current="page"],
+.zawada-retailer .retailer-rail nav a:hover {
+  background: var(--zw-green-soft);
+  color: var(--zw-green-deep);
+}
+
+.zawada-retailer .retailer-rail nav a[aria-current="page"] svg {
+  color: var(--zw-green);
+}
+
+.zawada-retailer .retailer-rail .hasad-exit {
+  margin-block-start: auto;
+  padding-block-start: 14px;
+  border-block-start: 1px solid var(--zw-line);
+}
+
+.zawada-retailer .retailer-rail .logout-button {
+  width: 100%;
+  justify-content: flex-start;
+  border-color: var(--zw-line);
+  color: #59685f;
+}
+
+.zawada-retailer .retailer-body {
+  min-width: 0;
+}
+
+.zawada-retailer .retailer-topbar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 72px;
+  padding: 10px clamp(20px, 3vw, 42px);
+  border-block-end: 1px solid var(--zw-line);
+  background: rgb(255 255 255 / 94%);
+  backdrop-filter: blur(16px);
+}
+
+.zawada-retailer .retailer-topbar-context {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.zawada-retailer .retailer-topbar-context>div {
+  display: grid;
+  gap: 1px;
+}
+
+.zawada-retailer .retailer-topbar-context>div span {
+  color: var(--zw-muted);
+  font-size: 10px;
+}
+
+.zawada-retailer .retailer-topbar-context>div strong {
+  font-size: 13px;
+}
+
+.zawada-retailer .retailer-mobile-brand {
+  display: none;
+}
+
+.zawada-retailer .retailer-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.zawada-retailer .retailer-topbar-actions a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 41px;
+  padding: 7px 12px;
+  border: 1px solid var(--zw-line);
+  border-radius: 12px;
+  color: var(--zw-green-deep);
+  background: var(--zw-paper);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.zawada-retailer .retailer-topbar-actions a:hover {
+  border-color: #bed4c7;
+  background: var(--zw-green-soft);
+}
+
+.zawada-retailer .retailer-topbar-actions svg {
+  width: 17px;
+  height: 17px;
+}
+
+.zawada-retailer .retailer-content {
+  width: min(1480px, 100%);
+  margin-inline: auto;
+  padding: clamp(18px, 2.8vw, 38px);
+  padding-block-end: 50px;
+}
+
+.zawada-retailer .retailer-content>* {
+  min-width: 0;
+}
+
+.zawada-retailer .retailer-mobile-nav,
+.zawada-retailer .retailer-more-layer {
+  display: none;
+}
+
+.zawada-retailer .hasad-content .section-header {
+  align-items: center;
+  gap: 16px;
+  margin-block-end: 18px;
+}
+
+.zawada-retailer .hasad-content :is(h1, h2, h3) {
+  color: var(--zw-ink);
+  letter-spacing: normal;
+}
+
+.zawada-retailer .hasad-content .eyebrow {
+  color: var(--zw-green);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0;
+}
+
+.zawada-retailer .hasad-content p {
+  overflow-wrap: anywhere;
+}
+
+.zawada-retailer .hasad-content .btn-primary,
+.zawada-retailer .hasad-content .btn-primary:hover {
+  border-color: var(--zw-green);
+  color: #fff;
+  background: var(--zw-green);
+}
+
+.zawada-retailer .hasad-content .btn-primary:hover {
+  background: var(--zw-green-deep);
+}
+
+.zawada-retailer .hasad-content .btn-secondary {
+  border: 1px solid #d5e4db;
+  color: var(--zw-green-deep);
+  background: var(--zw-green-soft);
+}
+
+.zawada-retailer .hasad-content :is(.card, .hasad-sheet, .order-card, .product-card) {
+  min-width: 0;
+  border: 1px solid var(--zw-line);
+  border-radius: 18px;
+  background: var(--zw-paper);
+  box-shadow: 0 3px 14px rgb(24 53 41 / 4%);
+}
+
+.zawada-retailer .hasad-content .hasad-sheet {
+  display: grid;
+  gap: 14px;
+  padding: clamp(17px, 2.4vw, 28px);
+}
+
+.zawada-retailer .hasad-content .hasad-sheet>h1 {
+  margin: 0;
+  font-size: clamp(21px, 2.6vw, 29px);
+}
+
+.zawada-retailer .hasad-content .hasad-sheet>p {
+  margin: 0;
+  color: var(--zw-muted);
+  font-size: 13px;
+}
+
+.zawada-retailer .hasad-content .hasad-sheet>article {
+  padding: 16px;
+  border: 1px solid var(--zw-line);
+  border-radius: 14px;
+  background: #fbfcfa;
+}
+
+.zawada-retailer .hasad-content .hasad-sheet>article h2 {
+  margin: 0 0 5px;
+  font-size: 16px;
+}
+
+.zawada-retailer .hasad-content .hasad-sheet>article p {
+  margin: 0;
+  color: var(--zw-muted);
+  font-size: 12px;
+}
+
+.zawada-retailer .hasad-content .hasad-sheet>ul {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.zawada-retailer .hasad-content .hasad-sheet>ul>li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--zw-line);
+  border-radius: 14px;
+  background: #fbfcfa;
+}
+
+.zawada-retailer .hasad-content .hasad-sheet>ul>li p {
+  margin: 0;
+}
+
+.zawada-retailer .hasad-content .hasad-sheet form {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.zawada-retailer .hasad-content .hasad-sheet form label {
+  flex: 1 1 240px;
+  margin: 0;
+}
+
+.zawada-retailer .hasad-content .hasad-table-wrap {
+  max-width: 100%;
+  overflow: auto;
+  border: 1px solid var(--zw-line);
+  border-radius: 14px;
+  overscroll-behavior-inline: contain;
+}
+
+.zawada-retailer .hasad-content .hasad-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--zw-paper);
+  font-variant-numeric: tabular-nums;
+}
+
+.zawada-retailer .hasad-content .hasad-table th {
+  color: var(--zw-green-deep);
+  background: #f2f6f2;
+  font-weight: 750;
+}
+
+.zawada-retailer .hasad-content .hasad-table :is(th, td) {
+  padding: 13px 15px;
+  border-color: var(--zw-line);
+}
+
+.zawada-retailer .hasad-content .hasad-table tbody tr:hover {
+  background: #f8faf8;
+}
+
+.zawada-retailer .hasad-content .hasad-wallet-grid {
+  gap: 12px;
+}
+
+.zawada-retailer .hasad-content .hasad-wallet-grid>div {
+  border: 1px solid #deebe2;
+  border-radius: 16px;
+  background: var(--zw-green-soft);
+}
+
+.zawada-retailer .hasad-content .hasad-wallet-grid dd {
+  margin-block-start: 6px;
+  color: var(--zw-green-deep);
+}
+
+.zawada-retailer .hasad-hero {
+  position: relative;
+  overflow: hidden;
+  margin-block-end: 18px;
+  padding: clamp(20px, 3vw, 34px);
+  border: 0;
+  border-radius: 22px;
+  background:
+    radial-gradient(ellipse at 12% 80%, rgb(64 133 94 / 53%), transparent 48%),
+    linear-gradient(118deg, var(--zw-green-deep), var(--zw-green) 75%, #26745c);
+  box-shadow: var(--zw-shadow);
+}
+
+.zawada-retailer .hasad-hero::after {
+  position: absolute;
+  inset-inline-start: -100px;
+  inset-block-end: -240px;
+  width: 420px;
+  height: 420px;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 50%;
+  content: "";
+  pointer-events: none;
+}
+
+.zawada-retailer .hasad-hero-heading,
+.zawada-retailer .hasad-hero-display {
+  position: relative;
+  z-index: 1;
+}
+
+.zawada-retailer .hasad-hero-heading {
+  align-items: start;
+}
+
+.zawada-retailer .hasad-hero-heading>div>span {
+  color: #d3e6dc;
+  font-size: 11px;
+}
+
+.zawada-retailer .hasad-hero h1,
+.zawada-retailer .hasad-hero h2 {
+  color: #fff;
+  letter-spacing: normal;
+}
+
+.zawada-retailer .hasad-hero-heading h1 {
+  max-width: 26ch;
+  margin-block: 5px 0;
+  font-size: clamp(23px, 3vw, 34px);
+  line-height: 1.4;
+}
+
+.zawada-retailer .hasad-hero-heading>a {
+  color: var(--zw-green-deep);
+  background: #f6f8f1;
+}
+
+.zawada-retailer .hasad-hero-display {
+  max-width: 740px;
+  margin-block-start: 18px;
+  padding-block-start: 16px;
+  border-color: rgb(255 255 255 / 18%);
+}
+
+.zawada-retailer .hasad-hero-display h2 {
+  font-size: 19px;
+}
+
+.zawada-retailer .hasad-hero-display p {
+  color: #d6e8df;
+  font-size: 12px;
+}
+
+.zawada-retailer .hasad-hero-display p strong {
+  color: #fff;
+  font-size: 18px;
+}
+
+.zawada-retailer .hasad-hero-display img {
+  max-height: 150px;
+  border-radius: 15px;
+  background: #fff;
+}
+
+.zawada-retailer .hasad-promo-label {
+  color: #fff;
+  background: #a85e34;
+}
+
+.zawada-retailer .hasad-hero-controls button {
+  border-color: rgb(255 255 255 / 38%);
+}
+
+.zawada-retailer .hasad-dashboard-metrics {
+  margin-block: 17px 24px;
+}
+
+.zawada-retailer .metrics-heading {
+  align-items: center;
+  margin-block-end: 10px;
+}
+
+.zawada-retailer .metrics-heading h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.zawada-retailer .metrics-heading small {
+  color: var(--zw-muted);
+  font-size: 10px;
+}
+
+.zawada-retailer .hasad-dashboard-metrics dl {
+  gap: 10px;
+}
+
+.zawada-retailer .hasad-dashboard-metrics dl>div {
+  padding: 14px 16px;
+  border-color: var(--zw-line);
+  border-radius: 15px;
+  box-shadow: none;
+}
+
+.zawada-retailer .hasad-dashboard-metrics dl>div[data-primary="true"] {
+  border-color: #d3e6da;
+  background: linear-gradient(145deg, #edf5ef, #fff);
+}
+
+.zawada-retailer .hasad-dashboard-metrics dt {
+  color: var(--zw-muted);
+  font-size: 11px;
+}
+
+.zawada-retailer .hasad-dashboard-metrics dt svg {
+  color: var(--zw-green);
+}
+
+.zawada-retailer .hasad-dashboard-metrics dd {
+  margin-block-start: 4px;
+  color: var(--zw-green-deep);
+  font-size: 20px;
+}
+
+.zawada-retailer .store-page {
+  display: grid;
+  gap: 19px;
+}
+
+.zawada-retailer .trust-ribbon {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 11px 15px;
+  border: 1px solid var(--zw-line);
+  border-radius: 14px;
+  color: #53665b;
+  background: var(--zw-paper);
+  font-size: 10px;
+}
+
+.zawada-retailer .store-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(260px, .8fr);
+  align-items: center;
+  gap: 24px;
+  padding: clamp(20px, 3vw, 32px);
+  border-radius: 21px;
+  color: #fff;
+  background: linear-gradient(120deg, var(--zw-green-deep), var(--zw-green));
+  box-shadow: var(--zw-shadow);
+}
+
+.zawada-retailer .store-hero h2 {
+  margin: 5px 0 7px;
+  color: #fff;
+  font-size: clamp(21px, 2.6vw, 30px);
+}
+
+.zawada-retailer .store-hero>div:first-child>p:not(.eyebrow) {
+  max-width: 60ch;
+  margin: 0;
+  color: #d3e5db;
+  font-size: 12px;
+}
+
+.zawada-retailer .store-hero .eyebrow {
+  color: #b7d9c7;
+}
+
+.zawada-retailer .hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-block-start: 16px;
+}
+
+.zawada-retailer .store-hero .btn-primary {
+  color: var(--zw-green-deep);
+  background: #f5faf5;
+  border-color: #f5faf5;
+}
+
+.zawada-retailer .store-hero .btn-secondary {
+  color: #fff;
+  background: rgb(255 255 255 / 12%);
+  border-color: rgb(255 255 255 / 35%);
+}
+
+.zawada-retailer .retailer-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.zawada-retailer .retailer-metrics>div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid rgb(255 255 255 / 17%);
+  border-radius: 14px;
+  background: rgb(255 255 255 / 9%);
+}
+
+.zawada-retailer .retailer-metrics span {
+  color: #d0e3d8;
+  font-size: 10px;
+}
+
+.zawada-retailer .retailer-metrics strong {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+
+.zawada-retailer .growth-loop {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(230px, .6fr);
+  gap: 18px;
+  margin-block: 15px;
+  padding: 20px;
+  border: 1px solid var(--zw-line);
+  border-radius: 18px;
+  background: var(--zw-paper);
+}
+
+.zawada-retailer .growth-main h2 {
+  margin: 4px 0 7px;
+  font-size: 18px;
+}
+
+.zawada-retailer .growth-main>p:not(.eyebrow) {
+  margin: 0;
+  color: var(--zw-muted);
+  font-size: 11px;
+}
+
+.zawada-retailer .budget-progress {
+  max-width: 480px;
+  margin-block-start: 17px;
+}
+
+.zawada-retailer .budget-progress>div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--zw-muted);
+  font-size: 10px;
+}
+
+.zawada-retailer .budget-progress>div strong {
+  color: var(--zw-green);
+}
+
+.zawada-retailer .budget-progress progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--zw-green);
+}
+
+.zawada-retailer .budget-progress small {
+  color: var(--zw-muted);
+  font-size: 9px;
+}
+
+.zawada-retailer .growth-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: center;
+  gap: 7px;
+}
+
+.zawada-retailer .growth-cards article {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 11px 5px;
+  border-radius: 13px;
+  color: var(--zw-green-deep);
+  background: var(--zw-green-soft);
+  text-align: center;
+}
+
+.zawada-retailer .growth-cards article>span {
+  color: var(--zw-green);
+  font-size: 14px;
+}
+
+.zawada-retailer .growth-cards strong {
+  font-size: 12px;
+}
+
+.zawada-retailer .growth-cards small {
+  color: var(--zw-muted);
+  font-size: 8px;
+}
+
+.zawada-retailer .ethical-note {
+  margin-block: 12px;
+  padding: 10px 13px;
+  border-inline-start: 3px solid var(--zw-amber);
+  border-radius: 9px;
+  color: #66573e;
+  background: #fff9ee;
+  font-size: 10px;
+}
+
+.zawada-retailer .catalog-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(180px, 230px);
+  gap: 10px;
+  margin-block: 14px 9px;
+}
+
+.zawada-retailer .catalog-toolbar label {
+  min-width: 0;
+  margin: 0;
+}
+
+.zawada-retailer .catalog-toolbar input,
+.zawada-retailer .catalog-toolbar select,
+.zawada-retailer .wholesale-filters input,
+.zawada-retailer .wholesale-filters select {
+  min-height: 46px;
+  border-color: #dce5df;
+  border-radius: 13px;
+  background-color: var(--zw-paper);
+}
+
+.zawada-retailer .category-strip {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-block: 3px 9px;
+  scrollbar-width: thin;
+  overscroll-behavior-inline: contain;
+}
+
+.zawada-retailer .category-chip {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 41px;
+  padding: 6px 12px;
+  border: 1px solid var(--zw-line);
+  border-radius: 999px;
+  color: #58675f;
+  background: var(--zw-paper);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.zawada-retailer .category-chip.active {
+  border-color: var(--zw-green);
+  color: #fff;
+  background: var(--zw-green);
+}
+
+.zawada-retailer .category-chip small {
+  display: grid;
+  min-width: 21px;
+  height: 21px;
+  place-items: center;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 7%);
+  font-size: 9px;
+}
+
+.zawada-retailer .catalog-results {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-block: 5px 11px;
+  color: var(--zw-muted);
+  font-size: 10px;
+}
+
+.zawada-retailer .catalog-results strong {
+  color: var(--zw-green-deep);
+}
+
+.zawada-retailer .catalog-results button {
+  border: 0;
+  color: var(--zw-green);
+  background: transparent;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.zawada-retailer .product-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 13px;
+}
+
+.zawada-retailer .hasad-content .product-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-color: var(--zw-line);
+  border-radius: 17px;
+  background: var(--zw-paper);
+  box-shadow: 0 3px 14px rgb(24 53 41 / 4%);
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+
+.zawada-retailer .hasad-content .product-card:hover {
+  transform: translateY(-2px);
+  border-color: #c9ddd0;
+  box-shadow: var(--zw-shadow);
+}
+
+.zawada-retailer .store-page .product-visual {
+  position: relative;
+  display: grid;
+  min-height: 136px;
+  place-items: center;
+  overflow: hidden;
+  padding: 12px;
+  color: var(--zw-green);
+  background: linear-gradient(145deg, #f1f5ef, #e8f0ea);
+}
+
+.zawada-retailer .store-page .product-visual::before {
+  position: absolute;
+  inset-inline-start: -35px;
+  inset-block-end: -63px;
+  width: 145px;
+  height: 145px;
+  border: 1px solid rgb(23 99 71 / 10%);
+  border-radius: 50%;
+  content: "";
+}
+
+.zawada-retailer .store-page .product-visual img {
+  position: relative;
+  z-index: 1;
+  max-width: 100%;
+  max-height: 120px;
+  border-radius: 9px;
+  object-fit: contain;
+}
+
+.zawada-retailer .store-page .product-visual>svg {
+  position: relative;
+  z-index: 1;
+  width: 42px;
+  height: 42px;
+}
+
+.zawada-retailer .store-page .product-visual>span {
+  position: absolute;
+  inset-inline-start: 10px;
+  inset-block-end: 8px;
+  z-index: 2;
+  padding: 3px 8px;
+  border-radius: 999px;
+  color: var(--zw-green-deep);
+  background: rgb(255 255 255 / 88%);
+  font-size: 9px;
+}
+
+.zawada-retailer .product-copy {
+  display: grid;
+  gap: 5px;
+  padding: 12px 13px 9px;
+}
+
+.zawada-retailer .product-copy h3 {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.zawada-retailer .product-copy>p {
+  margin: 0;
+  color: var(--zw-muted);
+  font-size: 10px;
+}
+
+.zawada-retailer .product-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-height: 20px;
+}
+
+.zawada-retailer .product-tags .badge {
+  padding: 3px 7px;
+  border-radius: 999px;
+  font-size: 9px;
+}
+
+.zawada-retailer .hasad-catalog .badge-success {
+  color: #85541d;
+  background: #fff0d9;
+}
+
+.zawada-retailer .hasad-catalog .product-visual {
+  display: flex;
+  justify-content: flex-start;
+  min-height: 36px;
+  padding: 7px 12px;
+  color: var(--zw-muted);
+  background: #f6f8f6;
+}
+
+.zawada-retailer .hasad-catalog .product-visual::before {
+  content: none;
+}
+
+.zawada-retailer .hasad-catalog .product-visual>span {
+  position: static;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  font-size: 10px;
+}
+
+.zawada-retailer .hasad-catalog .product-card>section {
+  display: grid;
+  min-height: 148px;
+  place-items: center;
+  padding: 10px;
+  background: #f5f7f4;
+}
+
+.zawada-retailer .hasad-catalog .product-card>section img {
+  max-height: 145px;
+  border-radius: 10px;
+  object-fit: contain;
+}
+
+.zawada-retailer .hasad-product-placeholder {
+  display: grid;
+  min-height: 148px;
+  place-items: center;
+  align-content: center;
+  gap: 7px;
+  color: #78877e;
+  background: linear-gradient(145deg, #f3f6f2, #ebf1ec);
+  font-size: 9px;
+}
+
+.zawada-retailer .hasad-product-placeholder svg {
+  width: 31px;
+  height: 31px;
+  color: var(--zw-green);
+}
+
+.zawada-retailer .hasad-catalog .product-copy {
+  gap: 6px;
+  padding: 12px;
+}
+
+.zawada-retailer .hasad-catalog .product-copy h3 {
+  font-size: 13px;
+}
+
+.zawada-retailer .hasad-catalog .product-copy strong,
+.zawada-retailer .store-page .price-row strong {
+  color: var(--zw-green-deep);
+  font-variant-numeric: tabular-nums;
+}
+
+.zawada-retailer .hasad-catalog .product-card>.btn,
+.zawada-retailer .hasad-catalog .product-card>.quantity-stepper,
+.zawada-retailer .store-page .add-button,
+.zawada-retailer .store-page .quantity-control {
+  width: auto;
+  margin: auto 12px 12px;
+}
+
+.zawada-retailer .store-page .add-button {
+  min-height: 43px;
+}
+
+.zawada-retailer .store-page .quantity-control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 43px;
+  border: 1px solid #d9e6de;
+  border-radius: 12px;
+  background: #f7faf7;
+}
+
+.zawada-retailer .store-page .quantity-control button {
+  min-width: 44px;
+  min-height: 42px;
+  border: 0;
+  border-radius: 11px;
+  color: var(--zw-green-deep);
+  background: transparent;
+  font-size: 20px;
+}
+
+.zawada-retailer .store-page .quantity-control output {
+  font-weight: 800;
+}
+
+.zawada-retailer .catalog-zero,
+.zawada-retailer .catalog-empty,
+.zawada-retailer .catalog-error {
+  grid-column: 1 / -1;
+  padding: clamp(20px, 4vw, 42px);
+  border: 1px dashed #cbd9ce;
+  border-radius: 18px;
+  background: var(--zw-paper);
+  text-align: center;
+}
+
+.zawada-retailer .catalog-empty h3,
+.zawada-retailer .catalog-error h2 {
+  margin: 5px 0;
+}
+
+.zawada-retailer .catalog-empty>p:not(.eyebrow),
+.zawada-retailer .catalog-error>p {
+  max-width: 60ch;
+  margin: 6px auto 15px;
+  color: var(--zw-muted);
+  font-size: 12px;
+}
+
+.zawada-retailer .mobile-cart-bar,
+.zawada-retailer .catalog-mobile-cart {
+  position: fixed;
+  inset-inline: 14px;
+  inset-block-end: calc(76px + env(safe-area-inset-bottom));
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 51px;
+  margin: 0;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 15px;
+  color: #fff;
+  background: var(--zw-green-deep);
+  box-shadow: 0 10px 24px rgb(18 59 48 / 25%);
+  font-weight: 750;
+}
+
+.zawada-retailer .drawer-layer,
+.zawada-retailer .confirm-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(15 31 25 / 48%);
+  backdrop-filter: blur(3px);
+}
+
+.zawada-retailer .cart-drawer,
+.zawada-retailer .confirm-dialog {
+  width: min(100%, 560px);
+  max-height: min(90vh, 840px);
+  overflow: auto;
+  padding: 22px;
+  border: 1px solid var(--zw-line);
+  border-radius: 20px;
+  color: var(--zw-ink);
+  background: var(--zw-paper);
+  box-shadow: 0 24px 70px rgb(0 0 0 / 20%);
+}
+
+.zawada-retailer .cart-drawer>header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block-end: 12px;
+  border-block-end: 1px solid var(--zw-line);
+}
+
+.zawada-retailer .cart-drawer>header h2 {
+  margin: 0;
+}
+
+.zawada-retailer .cart-lines {
+  display: grid;
+  gap: 8px;
+  max-height: 36vh;
+  overflow: auto;
+  padding-block: 10px;
+}
+
+.zawada-retailer .cart-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-block-end: 1px solid var(--zw-line);
+}
+
+.zawada-retailer .cart-line strong,
+.zawada-retailer .cart-line small {
+  display: block;
+}
+
+.zawada-retailer .cart-line small {
+  color: var(--zw-muted);
+  font-size: 10px;
+}
+
+.zawada-retailer .cart-summary {
+  margin-block: 10px;
+  padding: 13px;
+  border-radius: 14px;
+  background: #f4f7f4;
+}
+
+.zawada-retailer .cart-summary p {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding-block: 4px;
+  color: var(--zw-muted);
+  font-size: 11px;
+}
+
+.zawada-retailer .cart-summary .cart-total {
+  margin-block-start: 6px;
+  padding-block-start: 9px;
+  border-block-start: 1px solid var(--zw-line);
+  color: var(--zw-green-deep);
+  font-size: 14px;
+}
+
+.zawada-retailer .cart-summary .saving {
+  color: var(--zw-green);
+}
+
+.zawada-retailer .check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-block: 12px;
+  font-size: 11px;
+}
+
+.zawada-retailer .check-row input {
+  width: 18px;
+  min-height: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--zw-green);
+}
+
+.zawada-retailer .cart-final-actions {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 9px;
+  margin-block-start: 14px;
+}
+
+.zawada-retailer .safe-note {
+  margin: 9px 0 0;
+  color: var(--zw-muted);
+  font-size: 9px;
+}
+
+.zawada-retailer .orders-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+}
+
+.zawada-retailer .order-card {
+  padding: 18px;
+}
+
+.zawada-retailer .order-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.zawada-retailer .order-card-top h3 {
+  margin: 8px 0 2px;
+  font-size: 15px;
+}
+
+.zawada-retailer .order-card-top small,
+.zawada-retailer .order-meta {
+  color: var(--zw-muted);
+  font-size: 10px;
+}
+
+.zawada-retailer .order-card-top>strong {
+  color: var(--zw-green-deep);
+  font-size: 16px;
+  white-space: nowrap;
+}
+
+.zawada-retailer .order-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-block-start: 13px;
+}
+
+.zawada-retailer .order-progress {
+  display: flex;
+  gap: 5px;
+  margin-block: 15px 6px;
+}
+
+.zawada-retailer .order-progress i {
+  height: 5px;
+  flex: 1;
+  border-radius: 999px;
+  background: #e8ece8;
+}
+
+.zawada-retailer .order-progress i.done {
+  background: var(--zw-green);
+}
+
+.zawada-retailer .order-detail-page {
+  display: grid;
+  gap: 16px;
+}
+
+.zawada-retailer .detail-breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--zw-muted);
+  font-size: 11px;
+}
+
+.zawada-retailer .detail-breadcrumb a {
+  color: var(--zw-green);
+  font-weight: 700;
+}
+
+.zawada-retailer .order-detail-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: clamp(18px, 3vw, 28px);
+  border-radius: 20px;
+  color: #fff;
+  background: linear-gradient(120deg, var(--zw-green-deep), var(--zw-green));
+}
+
+.zawada-retailer .order-detail-hero :is(h2, p, small) {
+  color: inherit;
+}
+
+.zawada-retailer .order-detail-hero h2 {
+  margin: 8px 0 3px;
+  font-size: 22px;
+}
+
+.zawada-retailer .order-detail-hero p,
+.zawada-retailer .order-detail-hero small {
+  margin: 0;
+  color: #d1e4d8;
+  font-size: 10px;
+}
+
+.zawada-retailer .detail-total {
+  display: grid;
+  gap: 3px;
+  min-width: 180px;
+  padding: 14px 16px;
+  border: 1px solid rgb(255 255 255 / 19%);
+  border-radius: 15px;
+  background: rgb(255 255 255 / 9%);
+}
+
+.zawada-retailer .detail-total span,
+.zawada-retailer .detail-total small {
+  color: #d1e4d8;
+  font-size: 10px;
+}
+
+.zawada-retailer .detail-total strong {
+  font-size: 22px;
+}
+
+.zawada-retailer .order-detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(290px, .65fr);
+  gap: 14px;
+}
+
+.zawada-retailer .tracking-card,
+.zawada-retailer .order-summary-card,
+.zawada-retailer .items-detail,
+.zawada-retailer .order-note {
+  padding: clamp(16px, 2vw, 23px);
+}
+
+.zawada-retailer .tracking-timeline {
+  display: grid;
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.zawada-retailer .tracking-timeline li {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 10px;
+}
+
+.zawada-retailer .timeline-marker {
+  display: grid;
+  width: 31px;
+  height: 31px;
+  place-items: center;
+  border: 1px solid #d9e2dc;
+  border-radius: 50%;
+  color: var(--zw-muted);
+  background: #f6f8f6;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.zawada-retailer .tracking-timeline li.completed .timeline-marker {
+  border-color: var(--zw-green);
+  color: #fff;
+  background: var(--zw-green);
+}
+
+.zawada-retailer .timeline-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.zawada-retailer .timeline-title strong {
+  font-size: 12px;
+}
+
+.zawada-retailer .tracking-timeline li p {
+  margin: 3px 0;
+  color: var(--zw-muted);
+  font-size: 10px;
+}
+
+.zawada-retailer .tracking-timeline li small {
+  color: var(--zw-muted);
+  font-size: 9px;
+}
+
+.zawada-retailer .order-summary-card h3,
+.zawada-retailer .tracking-card h3,
+.zawada-retailer .items-detail h3 {
+  margin: 0 0 12px;
+}
+
+.zawada-retailer .order-summary-card dl {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.zawada-retailer .order-summary-card dl>div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--zw-muted);
+  font-size: 10px;
+}
+
+.zawada-retailer .order-summary-card dd {
+  margin: 0;
+  color: var(--zw-ink);
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.zawada-retailer .order-summary-card .total {
+  padding-block: 9px;
+  border-block: 1px solid var(--zw-line);
+  color: var(--zw-green-deep);
+  font-weight: 800;
+}
+
+.zawada-retailer .order-summary-card .total dd {
+  color: var(--zw-green-deep);
+  font-size: 15px;
+}
+
+.zawada-retailer .address-box {
+  margin-block-start: 14px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--zw-green-soft);
+}
+
+.zawada-retailer .address-box :is(span, strong) {
+  display: block;
+  font-size: 10px;
+}
+
+.zawada-retailer .address-box span,
+.zawada-retailer .address-box p {
+  color: var(--zw-muted);
+}
+
+.zawada-retailer .address-box p {
+  margin: 3px 0 0;
+  font-size: 9px;
+}
+
+.zawada-retailer .order-items-table {
+  overflow-x: auto;
+}
+
+.zawada-retailer .order-item-head,
+.zawada-retailer .order-item-row {
+  display: grid;
+  grid-template-columns: minmax(150px, 1.6fr) repeat(3, minmax(70px, .7fr));
+  align-items: center;
+  gap: 10px;
+  padding: 11px 9px;
+  border-block-end: 1px solid var(--zw-line);
+  font-size: 10px;
+}
+
+.zawada-retailer .order-item-head {
+  color: var(--zw-muted);
+  background: #f5f7f5;
+  font-weight: 750;
+}
+
+.zawada-retailer .order-item-row>div strong,
+.zawada-retailer .order-item-row>div small {
+  display: block;
+}
+
+.zawada-retailer .order-item-row>div small {
+  color: var(--zw-muted);
+}
+
+.zawada-retailer .detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.zawada-retailer .catalog-product-detail .detail-breadcrumb {
+  margin-block-end: 2px;
+}
+
+.zawada-retailer .catalog-product-detail nav>a {
+  color: var(--zw-green);
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.zawada-retailer .retailer-profile {
+  display: grid;
+  gap: 16px;
+  padding: clamp(17px, 2.5vw, 28px);
+  border: 1px solid var(--zw-line);
+  border-radius: 19px;
+  background: var(--zw-paper);
+  box-shadow: 0 3px 14px rgb(24 53 41 / 4%);
+}
+
+.zawada-retailer .retailer-profile .section-header {
+  align-items: flex-start;
+  margin: 0;
+}
+
+.zawada-retailer .retailer-profile h1 {
+  margin: 0;
+  font-size: clamp(22px, 2.7vw, 30px);
+}
+
+.zawada-retailer .retailer-profile .section-header p:last-child {
+  margin: 5px 0 0;
+  color: var(--zw-muted);
+  font-size: 11px;
+}
+
+.zawada-retailer .retailer-account-status {
+  padding: 6px 10px;
+  border-radius: 999px;
+  color: #825728;
+  background: #fff3e1;
+  font-size: 10px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.zawada-retailer .retailer-account-status.active {
+  color: var(--zw-green-deep);
+  background: var(--zw-green-soft);
+}
+
+.zawada-retailer .retailer-profile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.zawada-retailer .retailer-profile-grid>div {
+  min-width: 0;
+  padding: 13px 15px;
+  border: 1px solid var(--zw-line);
+  border-radius: 13px;
+  background: #fbfcfa;
+}
+
+.zawada-retailer .retailer-profile-grid dt {
+  color: var(--zw-muted);
+  font-size: 10px;
+}
+
+.zawada-retailer .retailer-profile-grid dd {
+  margin: 3px 0 0;
+  overflow-wrap: anywhere;
+  color: var(--zw-ink);
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.zawada-retailer .retailer-profile-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px;
+  border-radius: 14px;
+  background: var(--zw-green-soft);
+}
+
+.zawada-retailer .retailer-profile-actions strong {
+  font-size: 12px;
+}
+
+.zawada-retailer .retailer-profile-actions p,
+.zawada-retailer .retailer-profile-note {
+  margin: 3px 0 0;
+  color: var(--zw-muted);
+  font-size: 10px;
+}
+
+.zawada-retailer .retailer-profile-note {
+  margin: 0;
+}
+
+.zawada-retailer .catalog-detail-grid {
+  gap: 16px;
+}
+
+.zawada-retailer .catalog-detail-media,
+.zawada-retailer .catalog-detail-info {
+  padding: clamp(16px, 3vw, 28px);
+  border: 1px solid var(--zw-line);
+  border-radius: 18px;
+  background: var(--zw-paper);
+}
+
+.zawada-retailer .catalog-detail-media {
+  display: grid;
+  min-height: 300px;
+  place-items: center;
+  background: linear-gradient(145deg, #f4f7f3, #fff);
+}
+
+.zawada-retailer .catalog-detail-media img {
+  max-height: 400px;
+  border-radius: 13px;
+}
+
+.zawada-retailer .catalog-detail-info>h1 {
+  margin-block: 5px 10px;
+  font-size: clamp(23px, 3vw, 32px);
+}
+
+.zawada-retailer .catalog-detail-prices {
+  margin-block: 16px;
+  padding: 14px;
+  border-radius: 14px;
+  background: #f4f7f4;
+}
+
+.zawada-retailer .catalog-detail-prices strong {
+  color: var(--zw-green-deep);
+  font-size: 20px;
+}
+
+.zawada-retailer .catalog-detail-order {
+  border-color: var(--zw-line);
+}
+
+.zawada-retailer .inline-alert,
+.zawada-retailer [role="alert"] {
+  overflow-wrap: anywhere;
+}
+
+.zawada-retailer :is(a, button, input, select, textarea):focus-visible {
+  outline: 3px solid #d8994a;
+  outline-offset: 3px;
+}
+
+.zawada-retailer .retailer-rail :is(a, button):focus-visible,
+.zawada-retailer .retailer-mobile-nav :is(a, button):focus-visible {
+  outline-color: var(--zw-green);
+}
+
+@media (max-width: 1120px) {
+  .zawada-retailer .retailer-workspace {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+
+  .zawada-retailer .retailer-rail {
+    padding-inline: 12px;
+  }
+
+  .zawada-retailer .product-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 780px) {
+  .zawada-retailer .retailer-workspace {
+    display: block;
+    min-height: 100vh;
+  }
+
+  .zawada-retailer .retailer-rail {
+    display: none;
+  }
+
+  .zawada-retailer .retailer-topbar {
+    min-height: 61px;
+    padding: 7px 14px;
+  }
+
+  .zawada-retailer .retailer-topbar-context {
+    gap: 9px;
+  }
+
+  .zawada-retailer .retailer-mobile-brand {
+    display: block;
+  }
+
+  .zawada-retailer .retailer-mobile-brand .hasad-brand {
+    gap: 7px;
+    padding: 0;
+    font-size: 13px;
+  }
+
+  .zawada-retailer .retailer-mobile-brand .hasad-leaf {
+    width: 34px;
+    height: 34px;
+    flex-basis: 34px;
+    border-radius: 11px;
+  }
+
+  .zawada-retailer .retailer-topbar-context>div span {
+    display: none;
+  }
+
+  .zawada-retailer .retailer-topbar-context>div strong {
+    max-width: 27vw;
+    overflow: hidden;
+    font-size: 10px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .zawada-retailer .retailer-topbar-actions {
+    gap: 5px;
+  }
+
+  .zawada-retailer .retailer-topbar-actions a {
+    min-width: 39px;
+    min-height: 39px;
+    padding: 7px;
+    border-radius: 11px;
+  }
+
+  .zawada-retailer .retailer-topbar-actions a span {
+    display: none;
+  }
+
+  .zawada-retailer .retailer-content {
+    padding: 15px 13px calc(88px + env(safe-area-inset-bottom));
+  }
+
+  .zawada-retailer .retailer-mobile-nav {
+    position: fixed;
+    inset-inline: 0;
+    inset-block-end: 0;
+    z-index: 60;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 2px;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    border-block-start: 1px solid var(--zw-line);
+    background: rgb(255 255 255 / 96%);
+    backdrop-filter: blur(15px);
+  }
+
+  .zawada-retailer .retailer-mobile-nav a,
+  .zawada-retailer .retailer-mobile-nav button {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 2px;
+    min-width: 0;
+    min-height: 48px;
+    padding: 3px;
+    border: 0;
+    border-radius: 11px;
+    color: #7c8981;
+    background: transparent;
+    font-size: 8px;
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .zawada-retailer .retailer-mobile-nav a svg,
+  .zawada-retailer .retailer-mobile-nav button svg {
+    width: 19px;
+    height: 19px;
+  }
+
+  .zawada-retailer .retailer-mobile-nav a[aria-current="page"],
+  .zawada-retailer .retailer-mobile-nav button[aria-expanded="true"] {
+    color: var(--zw-green-deep);
+    background: var(--zw-green-soft);
+  }
+
+  .zawada-retailer .retailer-more-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    display: block;
+    background: rgb(17 33 26 / 35%);
+  }
+
+  .zawada-retailer .retailer-more-panel {
+    position: absolute;
+    inset-inline: 10px;
+    inset-block-end: calc(72px + env(safe-area-inset-bottom));
+    max-height: min(68vh, 560px);
+    overflow: auto;
+    padding: 15px;
+    border: 1px solid var(--zw-line);
+    border-radius: 18px;
+    background: var(--zw-paper);
+    box-shadow: 0 18px 48px rgb(0 0 0 / 18%);
+  }
+
+  .zawada-retailer .retailer-more-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-block-end: 10px;
+    border-block-end: 1px solid var(--zw-line);
+    font-size: 12px;
+  }
+
+  .zawada-retailer .retailer-more-heading button {
+    min-height: 36px;
+    padding-inline: 10px;
+    border: 1px solid var(--zw-line);
+    border-radius: 10px;
+    color: var(--zw-green-deep);
+    background: #fff;
+  }
+
+  .zawada-retailer .retailer-more-panel nav {
+    display: grid;
+    gap: 4px;
+    padding-block: 9px;
+  }
+
+  .zawada-retailer .retailer-more-panel nav a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 45px;
+    padding: 8px 10px;
+    border-radius: 11px;
+    color: var(--zw-ink);
+    font-size: 11px;
+  }
+
+  .zawada-retailer .retailer-more-panel nav a[aria-current="page"] {
+    color: var(--zw-green-deep);
+    background: var(--zw-green-soft);
+  }
+
+  .zawada-retailer .retailer-more-panel nav a svg {
+    width: 18px;
+    height: 18px;
+    color: var(--zw-green);
+  }
+
+  .zawada-retailer .retailer-more-logout {
+    padding-block-start: 9px;
+    border-block-start: 1px solid var(--zw-line);
+  }
+
+  .zawada-retailer .retailer-more-logout .logout-button {
+    width: 100%;
+    justify-content: flex-start;
+    color: var(--zw-ink);
+  }
+
+  .zawada-retailer .hasad-hero {
+    padding: 20px;
+    border-radius: 18px;
+  }
+
+  .zawada-retailer .hasad-hero-heading h1 {
+    font-size: 22px;
+  }
+
+  .zawada-retailer .hasad-hero-display {
+    align-items: flex-start;
+    margin-block-start: 13px;
+    padding-block-start: 12px;
+  }
+
+  .zawada-retailer .hasad-hero-display img {
+    max-width: 36%;
+    max-height: 105px;
+  }
+
+  .zawada-retailer .metrics-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .zawada-retailer .hasad-dashboard-metrics dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .zawada-retailer .hasad-dashboard-metrics dl>div:not([data-primary="true"]) {
+    grid-column: span 2;
+  }
+
+  .zawada-retailer .store-page {
+    gap: 14px;
+  }
+
+  .zawada-retailer .trust-ribbon {
+    gap: 7px 11px;
+    padding: 9px 11px;
+    font-size: 9px;
+  }
+
+  .zawada-retailer .store-hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 15px;
+    padding: 19px;
+    border-radius: 18px;
+  }
+
+  .zawada-retailer .store-hero h2 {
+    font-size: 21px;
+  }
+
+  .zawada-retailer .store-hero>div:first-child>p:not(.eyebrow) {
+    font-size: 10px;
+  }
+
+  .zawada-retailer .hero-actions {
+    gap: 7px;
+    margin-block-start: 12px;
+  }
+
+  .zawada-retailer .hero-actions .btn {
+    flex: 1 1 145px;
+    font-size: 10px;
+  }
+
+  .zawada-retailer .retailer-metrics>div {
+    padding: 9px;
+  }
+
+  .zawada-retailer .retailer-metrics span {
+    font-size: 9px;
+  }
+
+  .zawada-retailer .retailer-metrics strong {
+    font-size: 12px;
+  }
+
+  .zawada-retailer .growth-loop {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 15px;
+    border-radius: 15px;
+  }
+
+  .zawada-retailer .growth-main h2 {
+    font-size: 16px;
+  }
+
+  .zawada-retailer .growth-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .zawada-retailer .catalog-toolbar {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    margin-block: 10px 7px;
+  }
+
+  .zawada-retailer .category-strip {
+    margin-inline: -3px;
+  }
+
+  .zawada-retailer .category-chip {
+    min-height: 39px;
+    padding-inline: 10px;
+    font-size: 10px;
+  }
+
+  .zawada-retailer .product-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+
+  .zawada-retailer .store-page .product-visual {
+    min-height: 108px;
+  }
+
+  .zawada-retailer .store-page .product-visual img {
+    max-height: 96px;
+  }
+
+  .zawada-retailer .product-copy {
+    gap: 4px;
+    padding: 10px 9px 8px;
+  }
+
+  .zawada-retailer .product-copy h3 {
+    font-size: 11px;
+  }
+
+  .zawada-retailer .product-copy>p {
+    font-size: 9px;
+  }
+
+  .zawada-retailer .hasad-catalog .product-card>section {
+    min-height: 112px;
+  }
+
+  .zawada-retailer .hasad-catalog .product-card>section img {
+    max-height: 105px;
+  }
+
+  .zawada-retailer .hasad-product-placeholder {
+    min-height: 112px;
+  }
+
+  .zawada-retailer .hasad-catalog .product-copy {
+    padding: 9px;
+  }
+
+  .zawada-retailer .hasad-catalog .product-copy h3 {
+    font-size: 11px;
+  }
+
+  .zawada-retailer .hasad-catalog .product-card>.btn,
+  .zawada-retailer .hasad-catalog .product-card>.quantity-stepper,
+  .zawada-retailer .store-page .add-button,
+  .zawada-retailer .store-page .quantity-control {
+    margin-inline: 9px;
+    margin-block-end: 9px;
+    font-size: 10px;
+  }
+
+  .zawada-retailer .orders-list,
+  .zawada-retailer .order-detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .zawada-retailer .order-detail-hero {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 12px;
+    padding: 17px;
+  }
+
+  .zawada-retailer .detail-total {
+    min-width: 0;
+  }
+
+  .zawada-retailer .order-item-head {
+    display: none;
+  }
+
+  .zawada-retailer .order-item-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+    padding: 11px 3px;
+  }
+
+  .zawada-retailer .order-item-row>div {
+    grid-column: 1 / -1;
+  }
+
+  .zawada-retailer .hasad-content .hasad-sheet>ul>li {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .zawada-retailer .hasad-content .hasad-sheet>ul>li form {
+    width: 100%;
+  }
+
+  .zawada-retailer .catalog-detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .zawada-retailer .retailer-profile-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .zawada-retailer .retailer-profile-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .zawada-retailer .catalog-detail-media {
+    min-height: 210px;
+  }
+
+  .zawada-retailer .catalog-detail-media img {
+    max-height: 240px;
+  }
+
+  .zawada-retailer .hasad-cart-footer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .zawada-retailer .hasad-checkout-sticky {
+    grid-template-columns: minmax(0, 1fr);
+    margin-inline: -1rem;
+    padding-inline: 1rem;
+  }
+}
+
+@media (max-width: 430px) {
+  .zawada-retailer .retailer-content {
+    padding-inline: 10px;
+  }
+
+  .zawada-retailer .retailer-mobile-brand .hasad-brand {
+    font-size: 11px;
+  }
+
+  .zawada-retailer .retailer-topbar-context>div strong {
+    max-width: 25vw;
+  }
+
+  .zawada-retailer .hasad-hero-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .zawada-retailer .hasad-hero-heading>a {
+    min-height: 39px;
+  }
+
+  .zawada-retailer .hasad-content .hasad-sheet form .btn {
+    width: 100%;
+  }
+
+  .zawada-retailer .cart-final-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zawada-retailer *,
+  .zawada-retailer *::before,
+  .zawada-retailer *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+@media print {
+  .zawada-retailer .retailer-rail,
+  .zawada-retailer .retailer-topbar,
+  .zawada-retailer .retailer-mobile-nav,
+  .zawada-retailer .retailer-more-layer {
+    display: none !important;
+  }
+
+  .zawada-retailer .retailer-workspace {
+    display: block;
+    min-height: 0;
+    background: #fff;
+  }
+
+  .zawada-retailer .retailer-content {
+    width: 100%;
+    padding: 0;
+  }
+}

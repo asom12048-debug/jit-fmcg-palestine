@@ -11,7 +11,7 @@ afterEach(() => { vi.unstubAllEnvs(); list.mockReset(); });
 
 describe("public product SEO", () => {
   it("provides product title, normalized description, canonical and sharing image", () => {
-    expect(publicProductMetadata(item, origin)).toMatchObject({ title: { absolute: "عصير برتقال | حصاد للأعمال" }, description: "وصف الصنف", alternates: { canonical: host + "/products/p%2F1" }, robots: { index: true, follow: true }, openGraph: { images: [{ url: host + item.photos[0], alt: item.name }] } });
+    expect(publicProductMetadata(item, origin)).toMatchObject({ title: { absolute: "عصير برتقال | زوّادة | Zawada" }, description: "وصف الصنف", alternates: { canonical: host + "/products/p%2F1" }, robots: { index: true, follow: true }, openGraph: { images: [{ url: host + item.photos[0], alt: item.name }] } });
     expect(publicProductMetadata({ ...item, description: " " }).description).toContain(item.unitSize);
   });
   it("keeps absent products and unconfigured deployments out of indexing", () => {

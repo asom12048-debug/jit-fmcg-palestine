@@ -5,6 +5,7 @@ import "@/app/procurement.css";
 import "@/app/fulfillment.css";
 import "@/app/delivery.css";
 import "@/app/hasad-reference.css";
+import "@/app/admin-workspace.css";
 import { requireRole } from "@/lib/authorize";
 import { HasadWorkspace } from "@/components/hasad-workspace";
 export const dynamic = "force-dynamic";
