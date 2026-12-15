@@ -42,11 +42,32 @@ export default async function middleware(req: NextRequest) {
   const pathname = req.nextUrl.pathname;
   const limited = rateLimit(req, pathname);
   if (limited) return limited;
+  // The Node.js verifier must be reachable without recursively invoking this
+  // middleware. The verifier authenticates its own JWT and never trusts headers.
+  if (pathname === "/api/internal/session-state") return NextResponse.next();
   if (isPublic(pathname)) return NextResponse.next();
   const secret = process.env.NEXTAUTH_SECRET || process.env.AUTH_SECRET;
   if (!secret) return NextResponse.json({ error: "Authentication unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
   const token = await getToken({ req, secret });
   if (!token || typeof token.id !== "string" || typeof token.credentialVersion !== "string") return unauthorized(req, pathname);
+
+  try {
+    const response = await fetch(new URL("/api/internal/session-state", req.url), {
+      method: "GET",
+      headers: { cookie: req.headers.get("cookie") ?? "" },
+      cache: "no-store",
+      redirect: "manual",
+      signal: AbortSignal.timeout(5000),
+    });
+    if (response.status === 401) return unauthorized(req, pathname);
+    if (!response.ok) throw new Error("Session verifier unavailable");
+    const state: unknown = await response.json();
+    if (!state || typeof state !== "object" || !("role" in state) || !["ADMIN", "ACCOUNTANT", "DRIVER", "RETAILER"].includes(String(state.role))) {
+      throw new Error("Invalid session verifier response");
+    }
+  } catch {
+    return NextResponse.json({ error: "Authentication unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+  }
   return NextResponse.next();
 }
 export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"] };
