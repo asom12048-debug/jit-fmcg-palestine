@@ -1,21 +1,15 @@
-import { createHmac } from "node:crypto";
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { compare } from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { normalizeRetailerPhone } from "@/lib/retailer-phone";
+import { credentialVersion, matchesCredentialVersion } from "@/lib/auth-credential-version";
 import { authConfig } from "@/auth.config";
 
 // A fixed, valid bcrypt digest ensures unknown and ineligible accounts still pay the
 // password-verification cost. It is not a credential and must never be used for login.
 const DUMMY_PASSWORD_HASH = "$2a$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7KIUgO2t0jWMUW";
-
-function credentialVersion(storedBcrypt: string) {
-  const secret = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET;
-  if (!secret) throw new Error("Missing authentication secret");
-  return createHmac("sha256", secret).update("hasad:credential-version:v1\0").update(storedBcrypt).digest("hex");
-}
 
 const email = z.string().email();
 const credentialsSchema = z.object({
@@ -36,7 +30,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       }
       if (typeof token.id !== "string" || typeof token.credentialVersion !== "string") return null;
       const account = await prisma.user.findUnique({ where: { id: token.id }, select: { passwordHash: true, role: true } });
-      if (!account || token.credentialVersion !== credentialVersion(account.passwordHash)) return null;
+      if (!account || !matchesCredentialVersion(token.credentialVersion, account.passwordHash)) return null;
       token.role = account.role;
       return token;
     },
