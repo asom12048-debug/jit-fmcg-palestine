@@ -15,9 +15,11 @@ export function workspaceGroup(kind: WorkspaceKind, href: string) {
   if (href === "/accounting/shifts" || href === "/accounting/audit") return "التسوية والتدقيق";
   return "الذمم والدفعات";
  }
- if (href === "/admin" || href === "/accounting") return "نظرة عامة";
+ if (href === "/admin") return "نظرة عامة";
+ if (href === "/accounting") return "المالية";
  if (href.startsWith("/admin/warehouse") || href === "/admin/procurement" || href === "/admin/shifts") return "التشغيل والإمداد";
  if (["/admin/retailer-locations", "/admin/shop-enrollment", "/admin/field-shops"].includes(href)) return "المحلات والمندوبون";
+ if (href === "/admin/product-demand") return "التحليلات والتقارير";
  return "الأصناف والحملات";
 }
 

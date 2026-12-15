@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 import { finishPasswordReset, requestPasswordReset, type RecoveryState } from "@/app/(auth)/password-recovery-actions";
+import { ZawadaAuthHero } from "@/components/zawada-auth-hero";
 
 const initialState: RecoveryState = { kind: "idle", message: "" };
 
@@ -17,7 +18,10 @@ export function PasswordRecoveryForm({ reset = false }: { reset?: boolean }) {
   }, [reset]);
   const done = reset && state.kind === "success";
   return <main className="login-page hasad-login" dir="rtl">
-    <section className="login-intro hasad-login-intro"><div className="hasad-login-brand"><span aria-hidden="true" /><strong>حصاد للأعمال</strong></div><h1>{reset ? "تعيين كلمة مرور جديدة" : "استعادة كلمة المرور"}</h1></section>
+    <ZawadaAuthHero
+      title={reset ? "تعيين كلمة مرور جديدة" : "استعادة كلمة المرور"}
+      description="نساعدك على استعادة الوصول إلى حسابك بأمان."
+    />
     <section className="login-panel" aria-label="استعادة الحساب"><div className="login-card">
       {state.message && <p role={state.kind === "error" ? "alert" : "status"}>{state.message}</p>}
       {!done && reset && token === "" && <p role="alert">ما في رابط صالح. اطلب رابطًا جديدًا أو أعد فتح رابط البريد.</p>}

@@ -14,6 +14,8 @@ describe("operations workspace navigation", () => {
  it("keeps role-specific operational groups", () => {
   expect(workspaceGroup("field", "/driver/shops/tracking")).toBe("العمل الميداني");
   expect(workspaceGroup("admin", "/admin/warehouse/delivery")).toBe("التشغيل والإمداد");
+  expect(workspaceGroup("admin", "/admin/product-demand")).toBe("التحليلات والتقارير");
+  expect(workspaceGroup("admin", "/accounting")).toBe("المالية");
   expect(workspaceGroup("accounting", "/accounting/audit")).toBe("التسوية والتدقيق");
  });
 });

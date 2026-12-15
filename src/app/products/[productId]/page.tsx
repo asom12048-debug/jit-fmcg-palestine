@@ -30,9 +30,15 @@ export default async function PublicProductPage({ params }: Props) {
   const isRetailer = session?.user.role === "RETAILER";
   const retailerPath = catalogProductPath(item.id);
   const href = isRetailer ? retailerPath : `/login?${new URLSearchParams({ callbackUrl: retailerPath })}`;
-  return <main className="store-page catalog-product-detail" style={{ maxWidth: "70rem", marginInline: "auto", padding: "1rem" }} dir="rtl" lang="ar">
+  return <main className="store-page catalog-product-detail public-product-page" style={{ maxWidth: "70rem", marginInline: "auto", padding: "1rem" }} dir="rtl" lang="ar">
     {origin && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: publicProductJsonLd(item, origin) }} />}
-    <p>حصاد للأعمال · معاينة الصنف</p>
+    <header className="public-product-header">
+      <Link className="public-product-brand" href={isRetailer ? "/retailer" : "/login"} aria-label="العودة إلى زوّادة">
+        <span className="public-product-brand-mark" aria-hidden="true" />
+        <span><strong>زوّادة</strong><small dir="ltr" lang="en">ZAWADA</small></span>
+      </Link>
+      <span className="public-product-kicker">كتالوج المنتجات</span>
+    </header>
     <div className="catalog-detail-grid">
       <div className="card catalog-detail-media">{item.photos.length ? <CatalogGalleryView photos={item.photos} name={item.name} width={640} height={420} /> : <p>لا توجد صور لهذا الصنف.</p>}</div>
       <article className="card catalog-detail-info">

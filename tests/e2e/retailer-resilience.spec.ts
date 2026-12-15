@@ -20,6 +20,11 @@ test("يبقي الكتالوج والسلة متاحين عند فشل insights
   await page.getByRole("button", { name: "إضافة للسلة" }).click();
   await expect(page.getByRole("button", { name: /مراجعة السلة \(1\)/ })).toBeVisible();
   await expect(page.locator(".inline-alert.warning")).toContainText("مؤشرات المتجر");
+  await page.getByRole("button", { name: /مراجعة السلة \(1\)/ }).click();
+  await expect(page.getByRole("dialog", { name: "سلة الطلب" })).toBeVisible();
+  await expect(page.getByRole("dialog").getByText("غير متاح مؤقتًا", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("استخدام رصيد الكاش باك المتاح وفق قواعد الحساب")).toBeDisabled();
+  await expect(page.getByRole("button", { name: "تأكيد وإرسال الطلب" })).toBeEnabled();
 });
 
 test("لا يوجد تمرير أفقي في عرض 320px", async ({ page }) => {

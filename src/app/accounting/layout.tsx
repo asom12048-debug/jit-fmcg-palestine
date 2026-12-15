@@ -1,5 +1,6 @@
 import "@/app/admin.css";
 import "@/app/hasad-reference.css";
+import "@/app/accounting-workspace.css";
 import { requireRole } from "@/lib/authorize";
 import { HasadWorkspace } from "@/components/hasad-workspace";
 

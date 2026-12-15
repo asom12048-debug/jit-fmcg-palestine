@@ -1,0 +1,304 @@
+.hasad-workspace[data-ops-workspace=admin] {
+  --ops-accent: #08794f;
+  --ops-soft: #e8f5ed;
+  --ops-rail: #0a362d;
+  --ops-edge: #d8e7dd;
+  --ops-tint: #f4f8f5;
+  background:
+    radial-gradient(ellipse at 86% 0, rgb(8 121 79 / 6%), transparent 28rem),
+    var(--ops-tint);
+}
+
+.hasad-workspace[data-ops-workspace=admin] .hasad-rail {
+  border-inline-end: 1px solid rgb(255 255 255 / 8%);
+  box-shadow: 8px 0 32px rgb(11 49 37 / 8%);
+}
+
+.hasad-workspace[data-ops-workspace=admin] .hasad-top {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 20;
+  background: rgb(255 255 255 / 92%);
+  backdrop-filter: blur(14px);
+}
+
+.hasad-workspace[data-ops-workspace=admin] .hasad-content {
+  display: grid;
+  align-content: start;
+  gap: clamp(1rem, 2vw, 1.5rem);
+}
+
+.hasad-workspace[data-ops-workspace=admin] .ops-launchpad {
+  margin-block-end: 0;
+  border-radius: 1.4rem;
+  box-shadow: 0 12px 34px rgb(15 50 34 / 7%);
+}
+
+.hasad-workspace[data-ops-workspace=admin] .ops-shortcut-grid a {
+  min-height: 3.5rem;
+  transition: background-color .16s ease, border-color .16s ease, transform .16s ease;
+}
+
+.hasad-workspace[data-ops-workspace=admin] .ops-shortcut-grid a:hover {
+  transform: translateY(-1px);
+}
+
+.hasad-workspace[data-ops-workspace=admin] .admin-dashboard,
+.hasad-workspace[data-ops-workspace=admin] .admin-list-page,
+.hasad-workspace[data-ops-workspace=admin] .warehouse-page {
+  width: 100%;
+  max-width: 1560px;
+  margin-inline: auto;
+  gap: clamp(1rem, 2vw, 1.5rem);
+}
+
+.hasad-workspace[data-ops-workspace=admin] .admin-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 15rem;
+  border: 1px solid rgb(255 255 255 / 12%);
+  background:
+    radial-gradient(circle at 12% 110%, rgb(146 216 175 / 18%), transparent 16rem),
+    linear-gradient(128deg, #102d25, #0d5139 72%, #0c6041);
+}
+
+.hasad-workspace[data-ops-workspace=admin] .admin-hero::after {
+  position: absolute;
+  z-index: -1;
+  inset-block-start: -8rem;
+  inset-inline-start: -5rem;
+  width: 21rem;
+  aspect-ratio: 1;
+  border: 1px solid rgb(255 255 255 / 11%);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2.5rem rgb(255 255 255 / 2%), 0 0 0 5rem rgb(255 255 255 / 2%);
+  content: "";
+}
+
+.hasad-workspace[data-ops-workspace=admin] .admin-hero > * {
+  position: relative;
+  z-index: 1;
+}
+
+.hasad-workspace[data-ops-workspace=admin] .admin-hero-actions .btn {
+  min-height: 2.9rem;
+  border-radius: .8rem;
+  transition: transform .16s ease, background-color .16s ease;
+}
+
+.hasad-workspace[data-ops-workspace=admin] .admin-hero-actions .btn:hover {
+  transform: translateY(-1px);
+}
+
+.hasad-workspace[data-ops-workspace=admin] .admin-hero .btn-primary {
+  color: #0d5139;
+}
+
+.hasad-workspace[data-ops-workspace=admin] .admin-metric {
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+  gap: .45rem;
+  border-color: var(--ops-edge);
+  border-radius: 1rem;
+  box-shadow: 0 4px 16px rgb(18 52 35 / 4%);
+  transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+
+.hasad-workspace[data-ops-workspace=admin] .admin-metric::before {
+  position: absolute;
+  inset-block: 1rem;
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--ops-accent);
+  content: "";
+}
+
+.hasad-workspace[data-ops-workspace=admin] .admin-metric:hover {
+  transform: translateY(-2px);
+  border-color: #b6d7c3;
+  box-shadow: 0 10px 24px rgb(18 52 35 / 8%);
+}
+
+.hasad-workspace[data-ops-workspace=admin] .admin-metric span {
+  color: #51675b;
+  font-size: .9rem;
+  font-weight: 700;
+}
+
+.hasad-workspace[data-ops-workspace=admin] .admin-metric strong {
+  color: #123d2c;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.hasad-workspace[data-ops-workspace=admin] .admin-metric.danger::before {
+  background: var(--danger);
+}
+
+.hasad-workspace[data-ops-workspace=admin] .admin-metric.warning::before {
+  background: #c88616;
+}
+
+.hasad-workspace[data-ops-workspace=admin] .admin-metric.info::before {
+  background: #347ca2;
+}
+
+.hasad-workspace[data-ops-workspace=admin] .admin-priority-card {
+  min-width: 0;
+  min-height: 13rem;
+  border-color: var(--ops-edge);
+  border-radius: 1rem;
+  box-shadow: 0 4px 16px rgb(18 52 35 / 4%);
+  transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+
+.hasad-workspace[data-ops-workspace=admin] .admin-priority-card:hover {
+  transform: translateY(-2px);
+  border-color: #b6d7c3;
+  box-shadow: 0 12px 28px rgb(18 52 35 / 8%);
+}
+
+.hasad-workspace[data-ops-workspace=admin] .admin-priority-card h3 {
+  line-height: 1.5;
+}
+
+.hasad-workspace[data-ops-workspace=admin] .section-header {
+  align-items: flex-end;
+  gap: 1rem;
+  padding-block-end: .8rem;
+  border-block-end: 1px solid var(--ops-edge);
+}
+
+.hasad-workspace[data-ops-workspace=admin] .section-header h1 {
+  color: #15392b;
+  font-size: clamp(1.4rem, 2.3vw, 2rem);
+  line-height: 1.4;
+}
+
+.hasad-workspace[data-ops-workspace=admin] .section-header p:not(.eyebrow) {
+  max-width: 70ch;
+  color: #607167;
+}
+
+.hasad-workspace[data-ops-workspace=admin] :is(.data-table-shell, .form-surface, .empty-state) {
+  border-color: var(--ops-edge);
+  border-radius: 1rem;
+  box-shadow: 0 6px 22px rgb(15 50 34 / 5%);
+}
+
+.hasad-workspace[data-ops-workspace=admin] .data-table-shell {
+  scrollbar-color: #9ebcaa #f0f5f1;
+  scrollbar-width: thin;
+}
+
+.hasad-workspace[data-ops-workspace=admin] .data-table th {
+  background: #eaf4ed;
+  color: #214b36;
+  font-weight: 800;
+}
+
+.hasad-workspace[data-ops-workspace=admin] .data-table tbody tr {
+  transition: background-color .14s ease;
+}
+
+.hasad-workspace[data-ops-workspace=admin] .data-table tbody tr:hover {
+  background: #f0f7f2;
+}
+
+.hasad-workspace[data-ops-workspace=admin] .data-table tbody th[scope=row] {
+  color: #183c2b;
+  font-weight: 800;
+}
+
+.hasad-workspace[data-ops-workspace=admin] .data-table tbody th small {
+  display: block;
+  color: #697a70;
+  font-size: .8rem;
+  font-weight: 500;
+}
+
+.hasad-workspace[data-ops-workspace=admin] .empty-state {
+  padding: clamp(1.5rem, 4vw, 3rem);
+  background: linear-gradient(145deg, #fff, #f8fbf8);
+}
+
+.hasad-workspace[data-ops-workspace=admin] .grid-auto {
+  gap: .85rem;
+}
+
+.hasad-workspace[data-ops-workspace=admin] .metric {
+  min-width: 0;
+  border-color: var(--ops-edge);
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: 0 4px 16px rgb(18 52 35 / 4%);
+}
+
+.hasad-workspace[data-ops-workspace=admin] :is(.warehouse-hero, .warehouse-grid, .admin-priority-grid) {
+  min-width: 0;
+}
+
+.hasad-workspace[data-ops-workspace=admin] .product-admin-card,
+.hasad-workspace[data-ops-workspace=admin] .shift-admin-card {
+  border-color: var(--ops-edge);
+  border-radius: 1rem;
+  box-shadow: 0 4px 16px rgb(18 52 35 / 4%);
+}
+
+@media (max-width: 780px) {
+  .hasad-workspace[data-ops-workspace=admin] .hasad-content {
+    gap: 1rem;
+  }
+
+  .hasad-workspace[data-ops-workspace=admin] .admin-hero {
+    min-height: 0;
+  }
+
+  .hasad-workspace[data-ops-workspace=admin] .admin-priority-card {
+    min-height: 11rem;
+  }
+}
+
+@media (max-width: 440px) {
+  .hasad-workspace[data-ops-workspace=admin] .admin-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hasad-workspace[data-ops-workspace=admin] .admin-metric {
+    padding: .8rem;
+  }
+
+  .hasad-workspace[data-ops-workspace=admin] .admin-metric strong {
+    font-size: clamp(1rem, 5vw, 1.3rem);
+  }
+
+  .hasad-workspace[data-ops-workspace=admin] .admin-metric small {
+    font-size: .72rem;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hasad-workspace[data-ops-workspace=admin] :is(.admin-metric, .admin-priority-card, .ops-shortcut-grid a, .admin-hero-actions .btn) {
+    transition: none;
+  }
+}
+
+@media print {
+  .hasad-workspace[data-ops-workspace=admin] {
+    display: block;
+    background: #fff;
+  }
+
+  .hasad-workspace[data-ops-workspace=admin] :is(.hasad-rail, .hasad-top, .ops-launchpad, .admin-hero-actions) {
+    display: none;
+  }
+
+  .hasad-workspace[data-ops-workspace=admin] .hasad-content {
+    display: block;
+    padding: 0;
+  }
+}

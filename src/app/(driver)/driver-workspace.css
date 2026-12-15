@@ -1,0 +1,233 @@
+.hasad-workspace[data-ops-workspace=field] {
+  --ops-accent: #9a6b0d;
+  --ops-soft: #fff3d8;
+  --ops-rail: #332819;
+  --ops-edge: #e8dfca;
+  --ops-tint: #faf8f3;
+}
+
+.hasad-workspace[data-ops-workspace=field] .driver-dashboard {
+  width: 100%;
+  max-width: 1080px;
+  margin-inline: auto;
+  gap: clamp(.85rem, 2.2vw, 1.4rem);
+}
+
+.hasad-workspace[data-ops-workspace=field] .driver-shift-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 13%);
+  background:
+    radial-gradient(circle at 8% 115%, rgb(255 255 255 / 13%), transparent 14rem),
+    linear-gradient(130deg, #17392c, #176447 72%, #1b7250);
+}
+
+.hasad-workspace[data-ops-workspace=field] .driver-shift-counts div {
+  min-width: 0;
+  border-radius: 1rem;
+  background: rgb(255 255 255 / 9%);
+}
+
+.hasad-workspace[data-ops-workspace=field] .driver-ready-card {
+  border: 1px solid var(--ops-edge);
+  border-inline-start: 4px solid #19704d;
+  border-radius: 1rem;
+  box-shadow: 0 5px 18px rgb(42 54 37 / 5%);
+}
+
+.hasad-workspace[data-ops-workspace=field] .driver-ready-meta div {
+  border: 1px solid #e8eee8;
+  border-radius: .85rem;
+  background: #f7faf7;
+}
+
+.hasad-workspace[data-ops-workspace=field] .driver-ready-actions .btn {
+  min-height: 3rem;
+  border-radius: .85rem;
+}
+
+.hasad-workspace[data-ops-workspace=field] .driver-ready-actions .btn-secondary {
+  border: 1px solid #d5e4d9;
+  background: #f5faf6;
+  color: #15583b;
+}
+
+.hasad-workspace[data-ops-workspace=field] .driver-ready-actions .btn-secondary:hover {
+  border-color: #9fc5aa;
+  background: #eaf5ed;
+}
+
+.hasad-workspace[data-ops-workspace=field] .driver-confirm-panel {
+  border-color: #dce8df;
+}
+
+.hasad-workspace[data-ops-workspace=field] .driver-confirm-panel form {
+  display: grid;
+  gap: .75rem;
+}
+
+.hasad-workspace[data-ops-workspace=field] .driver-confirm-panel fieldset {
+  display: grid;
+  gap: .75rem;
+  min-width: 0;
+  padding: clamp(.85rem, 2vw, 1.15rem);
+  border: 1px solid var(--ops-edge);
+  border-radius: 1rem;
+  background: #fbfcfa;
+}
+
+.hasad-workspace[data-ops-workspace=field] .driver-confirm-panel canvas {
+  max-width: 100%;
+  border-radius: .7rem;
+  touch-action: none;
+}
+
+.hasad-workspace[data-ops-workspace=field] .driver-money-grid article,
+.hasad-workspace[data-ops-workspace=field] .driver-deposit-section {
+  border-color: var(--ops-edge);
+  border-radius: 1rem;
+  box-shadow: 0 4px 16px rgb(42 54 37 / 4%);
+}
+
+.hasad-workspace[data-ops-workspace=field] .driver-money-grid article.success {
+  background: #f2faf4;
+}
+
+.hasad-workspace[data-ops-workspace=field] .driver-deposit-form {
+  border-color: #d4e4d7;
+  border-radius: 1rem;
+  background: #f7fbf7;
+}
+
+.hasad-workspace[data-ops-workspace=field] .driver-deposit-history article {
+  border-color: var(--ops-edge);
+  border-radius: .85rem;
+}
+
+.hasad-workspace[data-ops-workspace=field] .field-mobile-nav {
+  display: none;
+}
+
+@media (max-width: 780px) {
+  .hasad-workspace[data-ops-workspace=field] .hasad-content {
+    padding-block-end: calc(5.5rem + env(safe-area-inset-bottom));
+  }
+
+  .hasad-workspace[data-ops-workspace=field] .driver-shift-hero {
+    gap: 1rem;
+    padding: 1.15rem;
+    border-radius: 1.2rem;
+  }
+
+  .hasad-workspace[data-ops-workspace=field] .driver-shift-counts div {
+    min-height: 5rem;
+  }
+
+  .hasad-workspace[data-ops-workspace=field] .driver-ready-card {
+    padding: .9rem;
+  }
+
+  .hasad-workspace[data-ops-workspace=field] .driver-ready-heading {
+    align-items: flex-start;
+  }
+
+  .hasad-workspace[data-ops-workspace=field] .driver-ready-meta {
+    gap: .5rem;
+  }
+
+  .hasad-workspace[data-ops-workspace=field] .driver-ready-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hasad-workspace[data-ops-workspace=field] .driver-confirm-panel form > .btn {
+    width: 100%;
+    min-height: 3rem;
+  }
+
+  .hasad-workspace[data-ops-workspace=field] .ops-nav-toggle {
+    display: none;
+  }
+
+  .hasad-workspace[data-ops-workspace=field] .field-mobile-nav {
+    position: fixed;
+    inset-inline: 0;
+    inset-block-end: 0;
+    z-index: 50;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .35rem;
+    padding: .4rem max(.5rem, env(safe-area-inset-left));
+    padding-block-end: calc(.4rem + env(safe-area-inset-bottom));
+    border-block-start: 1px solid var(--ops-edge);
+    background: rgb(255 255 255 / 96%);
+    box-shadow: 0 -8px 26px rgb(30 45 34 / 9%);
+    backdrop-filter: blur(14px);
+  }
+
+  .hasad-workspace[data-ops-workspace=field] .field-mobile-nav a,
+  .hasad-workspace[data-ops-workspace=field] .field-mobile-nav button {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: .15rem;
+    min-width: 0;
+    min-height: 3.2rem;
+    padding: .3rem .2rem;
+    border: 1px solid transparent;
+    border-radius: .8rem;
+    background: transparent;
+    color: #5d675d;
+    font: inherit;
+    font-size: .73rem;
+    font-weight: 750;
+    text-align: center;
+    text-decoration: none;
+  }
+
+  .hasad-workspace[data-ops-workspace=field] .field-mobile-nav svg {
+    width: 1.15rem;
+    height: 1.15rem;
+    color: #597362;
+  }
+
+  .hasad-workspace[data-ops-workspace=field] .field-mobile-nav [aria-current=page] {
+    border-color: #d7e8dc;
+    background: #edf6ef;
+    color: #15583b;
+  }
+
+  .hasad-workspace[data-ops-workspace=field] .field-mobile-nav [aria-current=page] svg {
+    color: #15583b;
+  }
+
+  .hasad-workspace[data-ops-workspace=field] .ops-nav-panel[data-open=true] {
+    position: fixed;
+    inset-inline: .65rem;
+    inset-block-end: calc(4.5rem + env(safe-area-inset-bottom));
+    z-index: 60;
+    max-height: min(72dvh, 38rem);
+    overflow: auto;
+    padding: 1rem;
+    border: 1px solid #456152;
+    border-radius: 1rem;
+    background: linear-gradient(160deg, #143b2d, #102720);
+    box-shadow: 0 18px 48px rgb(7 34 24 / 28%);
+  }
+}
+
+@media (max-width: 380px) {
+  .hasad-workspace[data-ops-workspace=field] .driver-ready-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .hasad-workspace[data-ops-workspace=field] .driver-money-grid article {
+    padding: .75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hasad-workspace[data-ops-workspace=field] :is(.field-mobile-nav a, .field-mobile-nav button, .driver-ready-card) {
+    transition: none;
+  }
+}
