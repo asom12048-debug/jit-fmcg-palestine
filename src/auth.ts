@@ -37,7 +37,9 @@ export const authOptions: NextAuthOptions = {
     },
     async session({ session, token }) {
       if (typeof token.id !== "string" || !token.role || typeof token.credentialVersion !== "string") {
-        return { ...session, user: undefined } as typeof session;
+        // Fail closed. NextAuth v4 requires a Session return value; fabricating
+        // a user-less Session with a type assertion hides invalid authentication.
+        throw new Error("Invalidated authentication session");
       }
       if (session.user) {
         session.user.id = token.id;
