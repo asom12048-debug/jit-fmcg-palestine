@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url';
 
 const compat = new FlatCompat({ baseDirectory: dirname(fileURLToPath(import.meta.url)) });
 
-export default [
+const config = [
   { ignores: ['**/node_modules/**', '.next/**', 'out/**', 'build/**', 'coverage/**', 'src/generated/prisma/**', 'next-env.d.ts', 'playwright-report/**', 'test-results/**', '.npm-cache/**'] },
   ...compat.extends('next/core-web-vitals', 'next/typescript'),
 ];
+export default config;
