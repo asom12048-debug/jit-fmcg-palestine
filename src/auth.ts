@@ -1,4 +1,4 @@
-import { getServerSession, type NextAuthOptions } from "next-auth";
+import type { NextAuthOptions } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { compare } from "bcryptjs";
 import { z } from "zod";
@@ -6,15 +6,10 @@ import { prisma } from "@/lib/prisma";
 import { normalizeRetailerPhone } from "@/lib/retailer-phone";
 import { credentialVersion, matchesCredentialVersion } from "@/lib/auth-credential-version";
 
-// Keep a fixed bcrypt comparison for unknown and ineligible accounts.
 const DUMMY_PASSWORD_HASH = "$2a$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7KIUgO2t0jWMUW";
 const email = z.string().email();
-const credentialsSchema = z.object({
-  email: z.string().trim().min(1).max(254),
-  password: z.string().min(6).max(1024),
-});
+const credentialsSchema = z.object({ email: z.string().trim().min(1).max(254), password: z.string().min(6).max(1024) });
 
-/** NextAuth v4 configuration shared by the App Router handler and server sessions. */
 export const authOptions: NextAuthOptions = {
   pages: { signIn: "/login" },
   session: { strategy: "jwt" },
@@ -66,15 +61,7 @@ export const authOptions: NextAuthOptions = {
       }
       const passwordMatches = await compare(parsed.data.password, user?.passwordHash ?? DUMMY_PASSWORD_HASH);
       if (!user || !eligible || !passwordMatches) return null;
-      return {
-        id: user.id, name: user.name, email: phone || alias ? undefined : user.email,
-        role: user.role, credentialVersion: credentialVersion(user.passwordHash),
-      };
+      return { id: user.id, name: user.name, email: phone || alias ? undefined : user.email, role: user.role, credentialVersion: credentialVersion(user.passwordHash) };
     },
   })],
 };
-
-/** v4 server component / route-handler session accessor. */
-export function auth() {
-  return getServerSession(authOptions);
-}
