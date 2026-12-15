@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 const baseDirectory = dirname(fileURLToPath(import.meta.url));
 const compat = new FlatCompat({ baseDirectory });
 
+// Keep Next.js Core Web Vitals and TypeScript recommendations as the project baseline.
 export default [
   {
     ignores: [
