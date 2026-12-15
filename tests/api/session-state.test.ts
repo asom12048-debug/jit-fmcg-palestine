@@ -13,6 +13,7 @@ const request = () => new NextRequest(testRequest("/api/internal/session-state")
 
 beforeEach(() => {
   vi.stubEnv("NEXTAUTH_SECRET", secret);
+  vi.stubEnv("AUTH_SECRET", secret);
   mocks.getToken.mockReset();
   mocks.findUnique.mockReset();
   mocks.getToken.mockResolvedValue({ id: "user-1", role: "ADMIN", credentialVersion: credentialVersion("old-hash", secret) });
@@ -26,6 +27,7 @@ describe("live session-state verification", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ role: "ADMIN" });
     expect(response.headers.get("cache-control")).toContain("no-store");
+    expect(response.headers.get("x-request-id")).toBeTruthy();
     expect(mocks.findUnique).toHaveBeenCalledWith({ where: { id: "user-1" }, select: { passwordHash: true, role: true } });
   });
   it("revokes an existing token immediately after a password hash change", async () => {
