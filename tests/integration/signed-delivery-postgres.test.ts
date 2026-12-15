@@ -13,7 +13,8 @@ import { POST as confirm } from "../../src/app/api/driver/confirm-delivery/route
 import { GET as download } from "../../src/app/api/admin/warehouse/orders/[orderId]/delivery-signature/route";
 
 const identity = vi.hoisted(() => ({ user: null as { id: string; role: UserRole } | null, audit: vi.fn((request: Request, event: { action: string }) => { void request; void event; return "audit-request"; }) }));
-vi.mock("@/auth", () => ({ auth: async () => identity.user ? { user: identity.user } : null }));
+vi.mock("@/auth", () => ({ authOptions: {} }));
+vi.mock("next-auth", () => ({ getServerSession: async () => identity.user ? { user: identity.user } : null }));
 vi.mock("@/lib/security-audit", () => ({ securityAudit: identity.audit }));
 vi.mock("@/lib/prisma", () => ({ prisma: { $transaction: withSavepoint, deliveryStop: { findFirst: (args: Prisma.DeliveryStopFindFirstArgs) => active().deliveryStop.findFirst(args) } } }));
 let fixture: Prisma.TransactionClient | undefined;
