@@ -15,22 +15,33 @@ export const authOptions: NextAuthOptions = {
   session: { strategy: "jwt" },
   callbacks: {
     async jwt({ token, user }) {
+      // NextAuth v4 requires a JWT return value. Remove authorization claims
+      // instead of returning null when the account or credentials are revoked.
+      const invalidate = () => {
+        delete token.id;
+        delete token.role;
+        delete token.credentialVersion;
+        return token;
+      };
       if (user) {
-        if (!("credentialVersion" in user) || typeof user.credentialVersion !== "string") return null;
+        if (typeof user.credentialVersion !== "string") return invalidate();
         token.id = user.id;
         token.role = user.role;
         token.credentialVersion = user.credentialVersion;
       }
-      if (typeof token.id !== "string" || typeof token.credentialVersion !== "string") return null;
+      if (typeof token.id !== "string" || typeof token.credentialVersion !== "string") return invalidate();
       const account = await prisma.user.findUnique({ where: { id: token.id }, select: { passwordHash: true, role: true } });
-      if (!account || !matchesCredentialVersion(token.credentialVersion, account.passwordHash)) return null;
+      if (!account || !matchesCredentialVersion(token.credentialVersion, account.passwordHash)) return invalidate();
       token.role = account.role;
       return token;
     },
     async session({ session, token }) {
+      if (typeof token.id !== "string" || !token.role || typeof token.credentialVersion !== "string") {
+        return { ...session, user: undefined } as typeof session;
+      }
       if (session.user) {
-        session.user.id = token.id as string;
-        session.user.role = token.role as typeof session.user.role;
+        session.user.id = token.id;
+        session.user.role = token.role;
       }
       return session;
     },
