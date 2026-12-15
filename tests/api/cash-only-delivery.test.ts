@@ -6,7 +6,8 @@ import { POST as adminPost } from "../../src/app/api/admin/warehouse/orders/[ord
 
 const orderId = "ck1234567890123456789012";
 const m = vi.hoisted(() => ({ role: "DRIVER", confirm: vi.fn(), order: vi.fn(), stop: vi.fn(), audit: vi.fn() }));
-vi.mock("@/auth", () => ({ auth: async () => ({ user: { id: "actor-1", role: m.role } }) }));
+vi.mock("@/auth", () => ({ authOptions: {} }));
+vi.mock("next-auth", () => ({ getServerSession: async () => ({ user: { id: "actor-1", role: m.role } }) }));
 vi.mock("@/lib/prisma", () => ({ prisma: { order: { findFirst: m.order }, deliveryStop: { findUnique: m.stop } } }));
 vi.mock("@/lib/confirm-order-delivery", () => ({ confirmOrderDelivery: m.confirm }));
 vi.mock("@/lib/security-audit", () => ({ securityAudit: m.audit }));
