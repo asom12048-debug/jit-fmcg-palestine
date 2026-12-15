@@ -1,0 +1,25 @@
+name: Auth v4 migration readiness
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'package.json'
+      - 'package-lock.json'
+      - 'src/auth.ts'
+      - 'src/auth.config.ts'
+      - 'src/app/api/auth/**'
+      - 'middleware.ts'
+      - 'src/middleware.ts'
+      - 'tests/scripts/next-auth-v4-migration-readiness.test.mjs'
+      - '.github/workflows/auth-v4-migration-readiness.yml'
+  push:
+    branches: [feat/next-auth-v4-migration]
+permissions:
+  contents: read
+jobs:
+  auth-v4-consistency:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Verify package lock and v4 API migration guard
+        run: node --test tests/scripts/next-auth-v4-migration-readiness.test.mjs
