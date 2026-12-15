@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CATALOG_IMAGE_MAX_BYTES } from "@/lib/catalog-image-upload";
 import { catalogCrop, MAX_CATALOG_EDGE } from "@/lib/catalog-image-crop";
 import "./catalog-image-editor.css";
@@ -28,30 +28,31 @@ export function CatalogImageEditor({ file, disabled, onApply }: { file: File; di
   }
 
   useEffect(() => {
-    const revision = ++life.current;
+    const lifecycle = life;
+    const revision = ++lifecycle.current;
     const url = URL.createObjectURL(file);
     const image = new Image();
     image.onload = () => {
-      if (life.current !== revision) return;
+      if (lifecycle.current !== revision) return;
       if (!image.naturalWidth || !image.naturalHeight || image.naturalWidth * image.naturalHeight > 36_000_000) {
         setError("اختر صورة لا تتجاوز 36 ميغابكسل."); return;
       }
       reset(image); setSource(image);
     };
-    image.onerror = () => { if (life.current === revision) setError("تعذر قراءة الصورة المختارة."); };
+    image.onerror = () => { if (lifecycle.current === revision) setError("تعذر قراءة الصورة المختارة."); };
     image.src = url;
-    return () => { ++life.current; image.onload = null; image.onerror = null; URL.revokeObjectURL(url); };
+    return () => { ++lifecycle.current; image.onload = null; image.onerror = null; URL.revokeObjectURL(url); };
   }, [file]);
 
   const w = Number(width), h = Number(height);
-  const crop = source && catalogCrop(source.naturalWidth, source.naturalHeight, w, h, zoom, x, y);
+  const crop = useMemo(() => source && catalogCrop(source.naturalWidth, source.naturalHeight, w, h, zoom, x, y), [source, w, h, zoom, x, y]);
   useEffect(() => {
     const canvas = preview.current;
     if (!source || !crop || !canvas) return;
     const factor = Math.min(1, 400 / Math.max(w, h));
     canvas.width = Math.max(1, Math.round(w * factor)); canvas.height = Math.max(1, Math.round(h * factor));
     canvas.getContext("2d")?.drawImage(source, crop.x, crop.y, crop.w, crop.h, 0, 0, canvas.width, canvas.height);
-  }, [source, w, h, zoom, x, y]);
+  }, [source, crop, w, h]);
 
   function change(edit: () => void) { onApply(null); setApplied(false); setError(""); edit(); }
   async function apply() {

@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useActionState, useState } from "react";
 import { saveBrandMerchandising, saveProductMerchandising } from "@/app/(admin)/admin/products/merchandising/actions";
 import { catalogImageUrl } from "@/lib/catalog-image-url";
@@ -40,7 +41,7 @@ export function CatalogMerchandisingForm({ id, brand, description = "", imageUrl
       setFile(selected);
     }} /></label><p>JPG أو PNG أو WebP. الحد للملف النهائي بعد التعديل 750 كيلوبايت.</p>{fileError && <p role="alert">{fileError}</p>}{file && <CatalogImageEditor key={revision} file={file} disabled={pending} onApply={setPrepared} />}</>}
     {mode === "link" && <><label>رابط HTTPS للصورة<input name="imageUrl" type="url" inputMode="url" dir="ltr" maxLength={2048} value={url} onChange={e => { setUrl(e.target.value); setLinkPreview(null); setBrokenSrc(null); }} readOnly={pending} required /></label><button type="button" className="btn btn-secondary" disabled={pending || !catalogImageUrl(url.trim())} onClick={() => { setBrokenSrc(null); setLinkPreview(catalogImageUrl(url.trim())); }}>معاينة الرابط</button></>}
-    {preview && (brokenSrc === preview ? <p role="status">تعذر فتح الصورة للمعاينة.</p> : <img key={preview} src={preview} alt="معاينة الصورة" height={120} loading="lazy" style={{ maxWidth: "100%", objectFit: "contain" }} referrerPolicy="no-referrer" onError={() => setBrokenSrc(preview)} />)}
+    {preview && (brokenSrc === preview ? <p role="status">تعذر فتح الصورة للمعاينة.</p> : <Image key={preview} src={preview} alt="معاينة الصورة" width={240} height={120} loading="lazy" unoptimized style={{ maxWidth: "100%", height: "120px", objectFit: "contain" }} referrerPolicy="no-referrer" onError={() => setBrokenSrc(preview)} />)}
     <button type="submit" disabled={pending || (mode === "upload" && !prepared) || (mode === "link" && !catalogImageUrl(url.trim()))} className="btn btn-primary">{pending ? "جارٍ الحفظ…" : "حفظ"}</button><p role="status">{state.message}</p>
   </form>;
 }
