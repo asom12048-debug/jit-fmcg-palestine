@@ -6,11 +6,28 @@ on:
     branches:
       - fix/eslint-setup
       - fix/phase-1-eslint-unused-imports-hooks
+      - fix/phase-1-eslint-windows-gate
 permissions:
   contents: read
 jobs:
   eslint:
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Clean locked install
+        run: npm ci --ignore-scripts
+      - name: Run independent ESLint
+        run: npm run lint
+      - name: Prove strict rules reject an unused import and the clean tree passes
+        run: node scripts/test-eslint-rules.mjs
+
+  eslint-windows:
+    runs-on: windows-2025
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
