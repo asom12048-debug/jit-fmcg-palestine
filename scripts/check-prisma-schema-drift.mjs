@@ -39,21 +39,30 @@ const expected = [
   ] : []),
 ];
 
+const normalize = output => output
+  .split(/\r?\n/)
+  .map(line => line.trim())
+  .filter(Boolean)
+  .sort((left, right) => left.localeCompare(right, 'en'));
+
 function assertExpectedDiff(status, output) {
   assert.equal(status, 2, 'Expected Prisma to report the known SQL-owned table differences (exit 2)');
-  const lines = output.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-  assert.deepEqual(lines, expected, 'Unexpected schema diff or changed SQL-owned table inventory. Review the migration and the Prisma schema; do not apply this diff.');
+  assert.deepEqual(
+    normalize(output),
+    normalize(expected.join('\n')),
+    'Unexpected schema diff or changed SQL-owned table inventory. Review the migration and the Prisma schema; do not apply this diff.',
+  );
 }
 
 if (process.argv.includes('--self-test')) {
   const report = expected.join('\n');
-  assertExpectedDiff(2, '\r\n' + expected.map(line => '  ' + line).join('\r\n') + '\r\n');
+  assertExpectedDiff(2, '\r\n' + [...expected].reverse().map(line => '  ' + line).join('\r\n') + '\r\n');
   assert.throws(() => assertExpectedDiff(2, report + '\n[*] Changed the `Product` table\n  [-] Removed column `sku`'));
   assert.throws(() => assertExpectedDiff(2, report.replace('- AccountingAudit\n', '')));
-  assert.throws(() => assertExpectedDiff(2, report.replace('  ', '').replace('[-] Removed foreign key on columns (actorId)\n', '')));
+  assert.throws(() => assertExpectedDiff(2, report.replace('[-] Removed foreign key on columns (actorId)\n', '')));
   assert.throws(() => assertExpectedDiff(1, report));
   assert.throws(() => assertExpectedDiff(0, ''));
-  console.log('PASS: drift gate accepts only the exact expected report and rejects CLI failures');
+  console.log('PASS: drift gate accepts the exact expected report regardless of CLI ordering and rejects CLI failures');
 } else {
   const url = new URL(process.env.DATABASE_URL ?? '');
   assert(url.protocol === 'postgresql:' && url.hostname === '127.0.0.1' && url.pathname === '/jit_migrations_test' && !url.search && !url.hash,
