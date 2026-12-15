@@ -3,7 +3,9 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [fix/eslint-setup]
+    branches:
+      - fix/eslint-setup
+      - fix/phase-1-eslint-unused-imports-hooks
 permissions:
   contents: read
 jobs:
@@ -20,16 +22,5 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Run independent ESLint
         run: npm run lint
-      - name: Prove the lint gate rejects an intentional violation
-        shell: bash
-        run: |
-          probe="src/__eslint-negative-gate__.ts"
-          printf 'const intentionallyUnused = 1;\n' > "$probe"
-          if npm run lint; then
-            echo "ESLint unexpectedly accepted the intentional violation"
-            rm -f "$probe"
-            exit 1
-          fi
-          rm -f "$probe"
-      - name: Prove the clean tree passes after removing the violation
-        run: npm run lint
+      - name: Prove strict rules reject an unused import and the clean tree passes
+        run: node scripts/test-eslint-rules.mjs
