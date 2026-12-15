@@ -4,7 +4,8 @@ import { PrismaClient, type Prisma } from "@/generated/prisma/client";
 import { testRequest } from "../helpers/test-request";
 
 const auth = vi.hoisted(() => ({ userId: "" }));
-vi.mock("@/auth", () => ({ auth: async () => ({ user: { id: auth.userId, role: "DRIVER" } }) }));
+vi.mock("@/auth", () => ({ authOptions: {} }));
+vi.mock("next-auth", () => ({ getServerSession: async () => ({ user: { id: auth.userId, role: "DRIVER" } }) }));
 vi.mock("@/lib/security-audit", () => ({ securityAudit: vi.fn() }));
 vi.mock("@/lib/prisma", () => ({ prisma: {
  $queryRaw: (parts: TemplateStringsArray, ...values: unknown[]) => transaction().$queryRaw(parts, ...values),

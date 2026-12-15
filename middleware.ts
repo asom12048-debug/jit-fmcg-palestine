@@ -1,9 +1,5 @@
-import NextAuth from "next-auth";
+import { getToken } from "next-auth/jwt";
 import { NextResponse, type NextRequest } from "next/server";
-import { authConfig } from "@/auth.config";
-
-const { auth } = NextAuth(authConfig);
-type AuthenticatedRequest = NextRequest & { auth: { user?: { role?: string } } | null };
 
 function apiAuthError(req: NextRequest, status: 401 | 403, code: "UNAUTHORIZED" | "FORBIDDEN") {
   const incoming = req.headers.get("x-request-id")?.trim();
@@ -11,11 +7,14 @@ function apiAuthError(req: NextRequest, status: 401 | 403, code: "UNAUTHORIZED" 
   return NextResponse.json({ ok: false, error: { code, message: status === 401 ? "يلزم تسجيل الدخول للوصول إلى هذه العملية." : "لا تملك الصلاحية اللازمة لتنفيذ هذه العملية." }, requestId }, { status, headers: { "x-request-id": requestId, "cache-control": "no-store", "content-type": "application/json; charset=utf-8" } });
 }
 
-export default auth((req: AuthenticatedRequest) => {
+export default async function middleware(req: NextRequest) {
   const path = req.nextUrl.pathname;
-  const role = req.auth?.user?.role;
   const isApi = path.startsWith("/api/");
-  if (!req.auth) {
+  const secret = process.env.NEXTAUTH_SECRET || process.env.AUTH_SECRET;
+  if (!secret) return NextResponse.json({ error: "Authentication unavailable" }, { status: 503, headers: { "cache-control": "no-store" } });
+  const token = await getToken({ req, secret });
+  const role = token?.role;
+  if (!token || typeof token.id !== "string" || typeof token.credentialVersion !== "string") {
     if (isApi) return apiAuthError(req, 401, "UNAUTHORIZED");
     const url = new URL("/login", req.url);
     url.searchParams.set("callbackUrl", path);
@@ -31,6 +30,6 @@ export default auth((req: AuthenticatedRequest) => {
     : false;
   if (allowed) return NextResponse.next();
   return isApi ? apiAuthError(req, 403, "FORBIDDEN") : NextResponse.redirect(new URL("/unauthorized", req.url));
-});
+}
 
 export const config = { matcher: ["/admin/:path*", "/accounting/:path*", "/driver/:path*", "/retailer/:path*", "/api/admin/:path*", "/api/driver/:path*", "/api/accountant/:path*", "/api/retailer/:path*", "/api/orders/:path*"] };

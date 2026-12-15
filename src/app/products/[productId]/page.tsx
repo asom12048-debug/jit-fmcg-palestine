@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { auth } from "@/auth";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/auth";
 import { CatalogGalleryView } from "@/components/catalog-gallery-view";
 import { CatalogImage } from "@/components/catalog-product-media";
 import { CatalogProductShare } from "@/components/catalog-product-share";
@@ -25,7 +26,7 @@ export default async function PublicProductPage({ params }: Props) {
   const item = await loadProduct(productId);
   if (!item) notFound();
   const origin = publicSiteOrigin(process.env.PUBLIC_SITE_URL);
-  const session = await auth();
+  const session = await getServerSession(authOptions);
   const isRetailer = session?.user.role === "RETAILER";
   const retailerPath = catalogProductPath(item.id);
   const href = isRetailer ? retailerPath : `/login?${new URLSearchParams({ callbackUrl: retailerPath })}`;
@@ -38,7 +39,7 @@ export default async function PublicProductPage({ params }: Props) {
         <p>{item.category}</p><h1>{item.name}</h1>
         {item.brand && <div className="catalog-detail-brand">{item.logo && <CatalogImage src={item.logo} alt="" width={64} height={36} />}<span>{item.brand}</span></div>}
         <p>{item.unitSize}</p>
-        {item.description && <section><h2>عن الصنف</h2><p className="catalog-detail-description">{item.description}</p></section>}
+        {item.description && <section><h2>عن الصنف</h2><p className="catalog-product-description">{item.description}</p></section>}
         <p>أسعار الجملة والطلب متاحان لحسابات التجار.</p>
         <Link className="btn btn-primary" href={href} prefetch={false}>{isRetailer ? "عرض السعر والطلب" : "سجّل دخولك لعرض السعر والطلب"}</Link>
         <CatalogProductShare productId={item.id} />

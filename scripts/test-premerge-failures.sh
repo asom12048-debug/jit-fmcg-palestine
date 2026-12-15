@@ -33,11 +33,14 @@ expect_failure() {
 MAIN_SHA="$(git -C "${ROOT}" rev-parse origin/main)"
 HEAD_SHA="$(git -C "${ROOT}" rev-parse HEAD)"
 git init --quiet --bare "${LOCAL_REMOTE}"
-git -C "${LOCAL_REMOTE}" fetch --quiet "${ROOT}" "${HEAD_SHA}:refs/heads/${CURRENT_BRANCH}" "${MAIN_SHA}:refs/heads/main"
+# Force Git's file transport instead of its local hardlink optimization. A
+# concurrent commit-graph lock in the Actions checkout must never be hardlinked
+# into the temporary fixture repository.
+git -C "${LOCAL_REMOTE}" fetch --quiet "file://${ROOT}" "${HEAD_SHA}:refs/heads/${CURRENT_BRANCH}" "${MAIN_SHA}:refs/heads/main"
 
 make_checkout() {
   local destination="$1"
-  git clone --quiet --branch "${CURRENT_BRANCH}" "${LOCAL_REMOTE}" "${destination}"
+  git clone --quiet --branch "${CURRENT_BRANCH}" "file://${LOCAL_REMOTE}" "${destination}"
 }
 
 WRONG_BRANCH_REPO="${TMP_DIR}/wrong-branch"
