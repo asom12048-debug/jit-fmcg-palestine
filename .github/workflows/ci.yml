@@ -104,3 +104,48 @@ jobs:
           path: playwright-report
           if-no-files-found: error
           retention-days: 14
+
+  baseline-evidence:
+    name: Publish sanitized main baseline evidence
+    if: always()
+    needs: [secret-scan, verify]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Write sanitized evidence record
+        shell: bash
+        env:
+          SECRET_SCAN_RESULT: ${{ needs.secret-scan.result }}
+          VERIFY_RESULT: ${{ needs.verify.result }}
+        run: |
+          mkdir -p baseline-evidence
+          {
+            echo "# CI baseline evidence"
+            echo
+            echo "- Repository: $GITHUB_REPOSITORY"
+            echo "- Commit: $GITHUB_SHA"
+            echo "- Ref: $GITHUB_REF"
+            echo "- Workflow run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "- Attempt: $GITHUB_RUN_ATTEMPT"
+            echo "- Gitleaks secret scan: $SECRET_SCAN_RESULT"
+            echo "- Locked install, Prisma checks, migrations, typecheck, tests, production build and browser E2E: $VERIFY_RESULT"
+            echo
+            echo "This record contains statuses and identifiers only. It intentionally excludes environment values, credentials, connection strings, logs and customer data."
+          } > baseline-evidence/main-baseline.md
+      - name: Upload sanitized baseline evidence
+        uses: actions/upload-artifact@v7
+        with:
+          name: main-baseline-evidence-${{ github.sha }}-${{ github.run_attempt }}
+          path: baseline-evidence/main-baseline.md
+          if-no-files-found: error
+          retention-days: 90
+      - name: Enforce baseline gates
+        shell: bash
+        env:
+          SECRET_SCAN_RESULT: ${{ needs.secret-scan.result }}
+          VERIFY_RESULT: ${{ needs.verify.result }}
+        run: |
+          test "$SECRET_SCAN_RESULT" = "success"
+          test "$VERIFY_RESULT" = "success"
