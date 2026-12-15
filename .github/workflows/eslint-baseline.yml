@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [fix/launch-readiness]
+    branches: [fix/eslint-setup]
 permissions:
   contents: read
 jobs:
@@ -16,19 +16,20 @@ jobs:
         with:
           node-version: 22
           package-manager-cache: false
-      - name: Generate candidate manifest and lockfile
-        run: |
-          npm install --package-lock-only --ignore-scripts --save-dev --save-exact eslint@9.39.1 eslint-config-next@15.5.7 @eslint/eslintrc@3.3.1
-          npm pkg set 'scripts.lint=eslint . --max-warnings=0'
-      - name: Preserve generated dependency files for review
-        uses: actions/upload-artifact@v7
-        with:
-          name: eslint-candidate-dependencies
-          path: |
-            package.json
-            package-lock.json
-          if-no-files-found: error
       - name: Clean locked install
         run: npm ci --ignore-scripts
       - name: Run independent ESLint
+        run: npm run lint
+      - name: Prove the lint gate rejects an intentional violation
+        shell: bash
+        run: |
+          probe="src/__eslint-negative-gate__.ts"
+          printf 'const intentionallyUnused = 1;\n' > "$probe"
+          if npm run lint; then
+            echo "ESLint unexpectedly accepted the intentional violation"
+            rm -f "$probe"
+            exit 1
+          fi
+          rm -f "$probe"
+      - name: Prove the clean tree passes after removing the violation
         run: npm run lint
