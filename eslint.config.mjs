@@ -6,7 +6,7 @@ const baseDirectory = dirname(fileURLToPath(import.meta.url));
 const compat = new FlatCompat({ baseDirectory });
 
 // Keep Next.js Core Web Vitals and TypeScript recommendations as the project baseline.
-export default [
+const eslintConfig = [
   {
     ignores: [
       '**/node_modules/**',
@@ -23,3 +23,5 @@ export default [
   },
   ...compat.extends('next/core-web-vitals', 'next/typescript'),
 ];
+
+export default eslintConfig;
