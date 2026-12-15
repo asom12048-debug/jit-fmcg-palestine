@@ -1,10 +1,12 @@
-import type { NextAuthConfig } from "next-auth";
+import type { NextAuthOptions } from "next-auth";
+
+/**
+ * Shared, provider-independent options for NextAuth v4.
+ * The authoritative providers and callbacks live in src/auth.ts as authOptions.
+ * Do not duplicate JWT/session callbacks here: doing so could bypass credential
+ * version invalidation when authOptions is assembled.
+ */
 export const authConfig = {
   pages: { signIn: "/login" },
   session: { strategy: "jwt" },
-  providers: [],
-  callbacks: {
-    jwt({ token, user }) { if (user) { token.id = user.id; token.role = user.role; } return token; },
-    session({ session, token }) { if (session.user) { session.user.id = token.id as string; session.user.role = token.role as never; } return session; }
-  }
-} satisfies NextAuthConfig;
+} satisfies Pick<NextAuthOptions, "pages" | "session">;
