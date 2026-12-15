@@ -1,4 +1,5 @@
-import { auth } from "@/auth";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/auth";
 import type { UserRole } from "@/generated/prisma/client";
 import { apiErrorResponse } from "@/lib/api-response";
 import { ZodError } from "zod";
@@ -9,8 +10,8 @@ function isPrismaKnownRequestError(error: unknown): error is PrismaKnownRequestE
 export class HttpError extends Error { constructor(public status: number, message: string, public details?: unknown) { super(message); } }
 
 export async function requireRole(roles: UserRole[]) {
-  const session = await auth();
-  if (!session) throw new HttpError(401, "UNAUTHORIZED");
+  const session = await getServerSession(authOptions);
+  if (!session?.user) throw new HttpError(401, "UNAUTHORIZED");
   if (!roles.includes(session.user.role)) throw new HttpError(403, "FORBIDDEN");
   return session;
 }
