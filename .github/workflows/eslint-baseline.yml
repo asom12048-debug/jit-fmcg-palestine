@@ -34,9 +34,9 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - name: Clean locked install without foreign optional binaries
+      - name: Clean locked install with platform dependencies
         shell: pwsh
-        run: npm ci --ignore-scripts --omit=optional
+        run: npm ci --ignore-scripts --force
       - name: Run independent ESLint
         shell: pwsh
         run: npm run lint
