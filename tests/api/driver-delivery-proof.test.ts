@@ -6,7 +6,8 @@ import { GET as download } from "../../src/app/api/admin/warehouse/orders/[order
 
 const ids = { order: "ck1234567890123456789012", stop: "ck2234567890123456789012" };
 const m = vi.hoisted(() => ({ role: "DRIVER", order: vi.fn(), stop: vi.fn(), scoped: vi.fn(), confirm: vi.fn(), audit: vi.fn(() => "audit-request") }));
-vi.mock("@/auth", () => ({ auth: async () => ({ user: { id: "driver-1", role: m.role } }) }));
+vi.mock("@/auth", () => ({ authOptions: {} }));
+vi.mock("next-auth", () => ({ getServerSession: async () => ({ user: { id: "driver-1", role: m.role } }) }));
 vi.mock("@/lib/prisma", () => ({ prisma: { order: { findFirst: m.order }, deliveryStop: { findUnique: m.stop, findFirst: m.scoped } } }));
 vi.mock("@/lib/confirm-order-delivery", () => ({ confirmOrderDelivery: m.confirm }));
 vi.mock("@/lib/security-audit", () => ({ securityAudit: m.audit }));
