@@ -1,0 +1,63 @@
+name: Concurrent warehouse load PostgreSQL
+
+on:
+  pull_request:
+    paths:
+      - "src/app/api/admin/warehouse/orders/[orderId]/load/route.ts"
+      - "src/lib/prisma-errors.ts"
+      - "src/lib/stock-balance.ts"
+      - "tests/integration/concurrent-load-route-postgres.test.ts"
+      - "prisma/**"
+      - ".github/workflows/concurrent-load-postgres.yml"
+  push:
+    branches: [main]
+    paths:
+      - "src/app/api/admin/warehouse/orders/[orderId]/load/route.ts"
+      - "tests/integration/concurrent-load-route-postgres.test.ts"
+      - ".github/workflows/concurrent-load-postgres.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  concurrent-load-postgres:
+    name: Actual concurrent load API / PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: zawada_load_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d zawada_load_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/zawada_load_test?schema=public
+      RUN_DB_TESTS: "true"
+      AUTH_SECRET: ci-only-not-for-production
+      AUTH_TRUST_HOST: "true"
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run db:schema:merge
+      - run: npm run db:generate
+      - run: npm run db:deploy
+      - name: Run actual concurrent loading test (never skip)
+        run: |
+          test "$RUN_DB_TESTS" = true
+          npx vitest run tests/integration/concurrent-load-route-postgres.test.ts --reporter=verbose
+      - name: PostgreSQL logs on failure
+        if: failure()
+        run: docker logs "${{ job.services.postgres.id }}" 2>&1 || true
