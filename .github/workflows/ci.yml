@@ -85,7 +85,32 @@ jobs:
       - name: Production build
         run: npm run build
       - name: Install locked Playwright Chromium and system dependencies
-        run: npx --no-install playwright install --with-deps chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The runner's unrelated Microsoft package feed can return HTTP 403.
+          # Temporarily isolate only that feed for Playwright's apt invocation.
+          # Never bypass signature checks or ignore apt failures.
+          disabled=()
+          restore_sources() {
+            for source in "${disabled[@]}"; do
+              sudo mv "${source}.playwright-disabled" "$source"
+            done
+          }
+          trap restore_sources EXIT
+          for source in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+            [ -f "$source" ] || continue
+            if grep -q 'packages.microsoft.com/ubuntu/24.04/prod' "$source"; then
+              # Fail safely rather than hiding any unrelated apt source.
+              if grep -E '^(deb |URIs:)' "$source" | grep -Ev 'packages.microsoft.com/ubuntu/24.04/prod' | grep -q .; then
+                echo "Mixed apt source file; refusing to disable: $source" >&2
+                exit 1
+              fi
+              sudo mv "$source" "${source}.playwright-disabled"
+              disabled+=("$source")
+            fi
+          done
+          npx --no-install playwright install --with-deps chromium
       - name: Playwright desktop and mobile Chromium
         run: npx --no-install playwright test
       - name: PostgreSQL E2E browser test
