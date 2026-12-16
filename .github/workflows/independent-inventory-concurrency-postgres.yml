@@ -1,0 +1,66 @@
+name: Independent inventory concurrency PostgreSQL
+
+on:
+  pull_request:
+    paths:
+      - "tests/integration/concurrent-two-loads-postgres.test.ts"
+      - "tests/integration/concurrent-reserve-route-postgres.test.ts"
+      - "tests/integration/concurrent-load-route-postgres.test.ts"
+      - "tests/integration/p2034-postgres.test.ts"
+      - "src/app/api/admin/warehouse/orders/**"
+      - "src/lib/prisma-errors.ts"
+      - "prisma/**"
+      - ".github/workflows/independent-inventory-concurrency-postgres.yml"
+  push:
+    branches: [main]
+    paths:
+      - "tests/integration/concurrent-two-loads-postgres.test.ts"
+      - "src/app/api/admin/warehouse/orders/**"
+      - "prisma/**"
+      - ".github/workflows/independent-inventory-concurrency-postgres.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inventory-concurrency:
+    name: INV-01 to INV-04 / PostgreSQL
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: zawada_inventory_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d zawada_inventory_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/zawada_inventory_test?schema=public
+      RUN_DB_TESTS: "true"
+      AUTH_SECRET: ci-only-not-for-production
+      AUTH_TRUST_HOST: "true"
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --no-audit --no-fund
+      - run: npm run db:schema:merge
+      - run: npm run db:generate
+      - run: npm run db:deploy
+      - name: Run independent inventory transactions and P2034 regression (no skips)
+        run: |
+          test "$RUN_DB_TESTS" = true
+          npx vitest run tests/integration/concurrent-reserve-route-postgres.test.ts tests/integration/concurrent-load-route-postgres.test.ts tests/integration/concurrent-two-loads-postgres.test.ts tests/integration/p2034-postgres.test.ts --reporter=verbose
+      - name: PostgreSQL logs on failure
+        if: failure()
+        run: docker logs "${{ job.services.postgres.id }}" 2>&1 || true
