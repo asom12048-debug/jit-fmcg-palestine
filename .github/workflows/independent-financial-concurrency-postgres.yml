@@ -56,10 +56,14 @@ jobs:
       - run: npm run db:schema:merge
       - run: npm run db:generate
       - run: npm run db:deploy
-      - name: Run FIN-01, FIN-02, FIN-03, FIN-04 and FIN-05 (no skips)
+      - name: Run FIN-01 FIN-02 FIN-04 FIN-05 with independent PostgreSQL transactions
         run: |
           test "$RUN_DB_TESTS" = true
-          npx vitest run tests/integration/independent-financial-concurrency-postgres.test.ts tests/integration/concurrent-shift-settlement-postgres.test.ts --reporter=verbose
+          npx vitest run tests/integration/independent-financial-concurrency-postgres.test.ts --reporter=verbose
+      - name: Run FIN-03 concurrent settlement in a separate Vitest process
+        run: |
+          test "$RUN_DB_TESTS" = true
+          npx vitest run tests/integration/concurrent-shift-settlement-postgres.test.ts --reporter=verbose
       - name: PostgreSQL logs on failure
         if: failure()
         run: docker logs "${{ job.services.postgres.id }}" 2>&1 || true
