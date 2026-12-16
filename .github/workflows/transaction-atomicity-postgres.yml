@@ -5,6 +5,7 @@ on:
     paths:
       - "tests/integration/transaction-atomicity-postgres.test.ts"
       - "tests/transaction-retry-contract.test.ts"
+      - "tests/integration/concurrent-shift-settlement-postgres.test.ts"
       - "src/lib/prisma-errors.ts"
       - "prisma/**"
       - ".github/workflows/transaction-atomicity-postgres.yml"
@@ -13,6 +14,7 @@ on:
     paths:
       - "tests/integration/transaction-atomicity-postgres.test.ts"
       - "tests/transaction-retry-contract.test.ts"
+      - "tests/integration/concurrent-shift-settlement-postgres.test.ts"
       - "src/lib/prisma-errors.ts"
       - "prisma/**"
       - ".github/workflows/transaction-atomicity-postgres.yml"
@@ -42,6 +44,8 @@ jobs:
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/zawada_transactions_test?schema=public
       RUN_DB_TESTS: "true"
+      AUTH_SECRET: ci-only-not-for-production
+      AUTH_TRUST_HOST: "true"
       CI: "true"
     steps:
       - uses: actions/checkout@v7
@@ -53,10 +57,14 @@ jobs:
       - run: npm run db:schema:merge
       - run: npm run db:generate
       - run: npm run db:deploy
-      - name: Run TX-01 real rollback and TX-02 TX-03 retry contracts
+      - name: Run TX-01 rollback and TX-02 retry exhaustion contracts
         run: |
           test "$RUN_DB_TESTS" = true
           npx vitest run tests/integration/transaction-atomicity-postgres.test.ts tests/transaction-retry-contract.test.ts --reporter=verbose
+      - name: Run TX-03 real settlement idempotency replay
+        run: |
+          test "$RUN_DB_TESTS" = true
+          npx vitest run tests/integration/concurrent-shift-settlement-postgres.test.ts --reporter=verbose
       - name: PostgreSQL logs on failure
         if: failure()
         run: docker logs "${{ job.services.postgres.id }}" 2>&1 || true
