@@ -1,0 +1,83 @@
+name: PostgreSQL concurrency repeatability
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/concurrency-repeatability-postgres.yml"
+      - "tests/integration/concurrent-two-loads-postgres.test.ts"
+      - "tests/integration/concurrent-reserve-route-postgres.test.ts"
+      - "tests/integration/concurrent-shift-settlement-postgres.test.ts"
+      - "tests/integration/independent-financial-concurrency-postgres.test.ts"
+      - "src/lib/prisma-errors.ts"
+      - "src/lib/confirm-order-delivery.ts"
+      - "src/app/api/admin/warehouse/orders/**"
+      - "src/app/api/accountant/zero-out-shift/route.ts"
+      - "prisma/**"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/concurrency-repeatability-postgres.yml"
+      - "tests/integration/concurrent-two-loads-postgres.test.ts"
+      - "tests/integration/concurrent-reserve-route-postgres.test.ts"
+      - "tests/integration/concurrent-shift-settlement-postgres.test.ts"
+      - "tests/integration/independent-financial-concurrency-postgres.test.ts"
+      - "src/lib/prisma-errors.ts"
+      - "src/lib/confirm-order-delivery.ts"
+      - "src/app/api/admin/warehouse/orders/**"
+      - "src/app/api/accountant/zero-out-shift/route.ts"
+      - "prisma/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  concurrency-repeatability:
+    name: Five repetitions / independent PostgreSQL transactions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: zawada_stress_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d zawada_stress_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/zawada_stress_test?schema=public
+      RUN_DB_TESTS: "true"
+      AUTH_SECRET: ci-only-not-for-production
+      AUTH_TRUST_HOST: "true"
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --no-audit --no-fund
+      - run: npm run db:schema:merge
+      - run: npm run db:generate
+      - run: npm run db:deploy
+      - name: Repeat stock and financial concurrency tests five times without skips
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$RUN_DB_TESTS" = true
+          for iteration in 1 2 3 4 5; do
+            echo "::group::Concurrency repetition $iteration of 5"
+            npx --no-install vitest run tests/integration/concurrent-reserve-route-postgres.test.ts --reporter=verbose
+            npx --no-install vitest run tests/integration/concurrent-two-loads-postgres.test.ts --reporter=verbose
+            npx --no-install vitest run tests/integration/independent-financial-concurrency-postgres.test.ts --reporter=verbose
+            npx --no-install vitest run tests/integration/concurrent-shift-settlement-postgres.test.ts --reporter=verbose
+            echo "::endgroup::"
+          done
+      - name: PostgreSQL logs on failure
+        if: failure()
+        run: docker logs "${{ job.services.postgres.id }}" 2>&1 || true
