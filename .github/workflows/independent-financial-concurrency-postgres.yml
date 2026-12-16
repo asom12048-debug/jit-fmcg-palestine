@@ -1,0 +1,69 @@
+name: Independent financial concurrency PostgreSQL
+
+on:
+  pull_request:
+    paths:
+      - "tests/integration/independent-financial-concurrency-postgres.test.ts"
+      - "tests/integration/concurrent-shift-settlement-postgres.test.ts"
+      - "src/lib/confirm-order-delivery.ts"
+      - "src/app/api/accountant/zero-out-shift/route.ts"
+      - "prisma/**"
+      - ".github/workflows/independent-financial-concurrency-postgres.yml"
+  push:
+    branches: [main]
+    paths:
+      - "tests/integration/independent-financial-concurrency-postgres.test.ts"
+      - "src/lib/confirm-order-delivery.ts"
+      - "src/app/api/accountant/zero-out-shift/route.ts"
+      - "prisma/**"
+      - ".github/workflows/independent-financial-concurrency-postgres.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  financial-concurrency:
+    name: FIN-01 to FIN-05 / PostgreSQL
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: zawada_fin_concurrency_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d zawada_fin_concurrency_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/zawada_fin_concurrency_test?schema=public
+      RUN_DB_TESTS: "true"
+      AUTH_SECRET: ci-only-not-for-production
+      AUTH_TRUST_HOST: "true"
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --no-audit --no-fund
+      - run: npm run db:schema:merge
+      - run: npm run db:generate
+      - run: npm run db:deploy
+      - name: Run FIN-01 FIN-02 FIN-04 FIN-05 with independent PostgreSQL transactions
+        run: |
+          test "$RUN_DB_TESTS" = true
+          npx vitest run tests/integration/independent-financial-concurrency-postgres.test.ts --reporter=verbose
+      - name: Run FIN-03 concurrent settlement in a separate Vitest process
+        run: |
+          test "$RUN_DB_TESTS" = true
+          npx vitest run tests/integration/concurrent-shift-settlement-postgres.test.ts --reporter=verbose
+      - name: PostgreSQL logs on failure
+        if: failure()
+        run: docker logs "${{ job.services.postgres.id }}" 2>&1 || true
