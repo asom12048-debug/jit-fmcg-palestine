@@ -2,6 +2,7 @@ import { apiSuccess } from "@/lib/api-response";
 import { apiError, HttpError, requireRole } from "@/lib/authorize";
 import { D, money } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
+import { isPrismaCode, withTransactionRetry } from "@/lib/prisma-errors";
 import { securityAudit } from "@/lib/security-audit";
 import { z } from "zod";
 
@@ -17,31 +18,39 @@ export async function POST(request: Request) {
     const handed = D(input.cashHandedToAccountant);
     if (!handed.eq(money(handed))) throw new HttpError(400, "VALIDATION_ERROR");
     const zeroAuditId = `zero-shift:${input.idempotencyKey}`;
-    const result = await prisma.$transaction(async tx => {
-      const replay = await tx.cashTransaction.findUnique({ where: { idempotencyKey: input.idempotencyKey }, select: { shiftId: true, type: true, amount: true } });
-      if (replay) {
-        if (replay.shiftId !== input.shiftId || replay.type !== "CASH_TO_ACCOUNTANT" || !replay.amount.eq(handed)) throw new HttpError(409, "IDEMPOTENCY_KEY_CONFLICT");
-        return { shift: await tx.driverShift.findUniqueOrThrow({ where: { id: input.shiftId }, select: shiftResult }), replayed: true };
-      }
-      const [zeroReplay] = await tx.$queryRaw<{ resourceId: string }[]>`
-        SELECT "resourceId" FROM "AccountingAudit" WHERE "action" = 'SHIFT_SETTLED' AND "movementId" = ${zeroAuditId}`;
-      if (zeroReplay) {
-        if (zeroReplay.resourceId !== input.shiftId || !handed.isZero()) throw new HttpError(409, "IDEMPOTENCY_KEY_CONFLICT");
-        return { shift: await tx.driverShift.findUniqueOrThrow({ where: { id: input.shiftId }, select: shiftResult }), replayed: true };
-      }
-      const current = await tx.driverShift.findUnique({ where: { id: input.shiftId } });
-      if (!current || current.status !== "OPEN") throw new HttpError(409, "SHIFT_NOT_OPEN");
-      const expected = D(current.currentCashInHand);
-      const variance = handed.sub(expected);
-      if (!variance.eq(0)) throw new HttpError(409, "ZERO_OUT_VARIANCE");
-      const closed = await tx.driverShift.updateMany({ where: { id: current.id, status: "OPEN", currentCashInHand: current.currentCashInHand }, data: { cashHandedToAccountant: handed, currentCashInHand: 0, varianceAmount: variance, status: "ZEROED_OUT", closedAt: new Date() } });
-      if (closed.count !== 1) throw new HttpError(409, "SHIFT_BALANCE_CHANGED");
-      const movementId = handed.isZero() ? zeroAuditId : (await tx.cashTransaction.create({ data: { shiftId: current.id, type: "CASH_TO_ACCOUNTANT", amount: handed, idempotencyKey: input.idempotencyKey }, select: { id: true } })).id;
-      await tx.$executeRaw`
-        INSERT INTO "AccountingAudit" ("action", "movementId", "resourceId", "actorId", "actorRole", "amount", "beforeAmount", "afterAmount")
-        VALUES ('SHIFT_SETTLED', ${movementId}, ${current.id}, ${session.user.id}, ${session.user.role}, ${handed.toFixed(2)}::numeric, ${expected.toFixed(2)}::numeric, 0.00)`;
-      return { shift: await tx.driverShift.findUniqueOrThrow({ where: { id: current.id }, select: shiftResult }), replayed: false };
-    }, { isolationLevel: "Serializable" });
+    // Retry the entire settlement transaction, including replay checks and balance verification.
+    // Failed Serializable attempts must not persist cash movements or accounting audit entries.
+    let result;
+    try {
+      result = await withTransactionRetry(() => prisma.$transaction(async tx => {
+        const replay = await tx.cashTransaction.findUnique({ where: { idempotencyKey: input.idempotencyKey }, select: { shiftId: true, type: true, amount: true } });
+        if (replay) {
+          if (replay.shiftId !== input.shiftId || replay.type !== "CASH_TO_ACCOUNTANT" || !replay.amount.eq(handed)) throw new HttpError(409, "IDEMPOTENCY_KEY_CONFLICT");
+          return { shift: await tx.driverShift.findUniqueOrThrow({ where: { id: input.shiftId }, select: shiftResult }), replayed: true };
+        }
+        const [zeroReplay] = await tx.$queryRaw<{ resourceId: string }[]>`
+          SELECT "resourceId" FROM "AccountingAudit" WHERE "action" = 'SHIFT_SETTLED' AND "movementId" = ${zeroAuditId}`;
+        if (zeroReplay) {
+          if (zeroReplay.resourceId !== input.shiftId || !handed.isZero()) throw new HttpError(409, "IDEMPOTENCY_KEY_CONFLICT");
+          return { shift: await tx.driverShift.findUniqueOrThrow({ where: { id: input.shiftId }, select: shiftResult }), replayed: true };
+        }
+        const current = await tx.driverShift.findUnique({ where: { id: input.shiftId } });
+        if (!current || current.status !== "OPEN") throw new HttpError(409, "SHIFT_NOT_OPEN");
+        const expected = D(current.currentCashInHand);
+        const variance = handed.sub(expected);
+        if (!variance.eq(0)) throw new HttpError(409, "ZERO_OUT_VARIANCE");
+        const closed = await tx.driverShift.updateMany({ where: { id: current.id, status: "OPEN", currentCashInHand: current.currentCashInHand }, data: { cashHandedToAccountant: handed, currentCashInHand: 0, varianceAmount: variance, status: "ZEROED_OUT", closedAt: new Date() } });
+        if (closed.count !== 1) throw new HttpError(409, "SHIFT_BALANCE_CHANGED");
+        const movementId = handed.isZero() ? zeroAuditId : (await tx.cashTransaction.create({ data: { shiftId: current.id, type: "CASH_TO_ACCOUNTANT", amount: handed, idempotencyKey: input.idempotencyKey }, select: { id: true } })).id;
+        await tx.$executeRaw`
+          INSERT INTO "AccountingAudit" ("action", "movementId", "resourceId", "actorId", "actorRole", "amount", "beforeAmount", "afterAmount")
+          VALUES ('SHIFT_SETTLED', ${movementId}, ${current.id}, ${session.user.id}, ${session.user.role}, ${handed.toFixed(2)}::numeric, ${expected.toFixed(2)}::numeric, 0.00)`;
+        return { shift: await tx.driverShift.findUniqueOrThrow({ where: { id: current.id }, select: shiftResult }), replayed: false };
+      }, { isolationLevel: "Serializable" }));
+    } catch (error) {
+      if (isPrismaCode(error, "P2034")) throw new HttpError(409, "SHIFT_SETTLEMENT_CONFLICT_RETRY");
+      throw error;
+    }
     securityAudit(request, { action: "SHIFT_ZERO_OUT", result: result.replayed ? "REPLAY" : "SUCCESS", actorId: session.user.id, actorRole: session.user.role, resourceType: "DriverShift", resourceId: result.shift.id, metadata: { amount: input.cashHandedToAccountant } });
     return apiSuccess({ shiftId: result.shift.id, status: result.shift.status, varianceAmount: result.shift.varianceAmount.toString(), closedAt: result.shift.closedAt?.toISOString(), replayed: result.replayed }, { request });
   } catch (error) { return apiError(error, request); }
