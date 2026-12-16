@@ -1,14 +1,18 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { PrismaClient } from "@/generated/prisma/client";
+import { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { testRequest } from "../helpers/test-request";
 
 const session = vi.hoisted(() => ({ id: "", role: "ADMIN" as const }));
 vi.mock("@/auth", () => ({ authOptions: {} }));
 vi.mock("next-auth", () => ({ getServerSession: async () => ({ user: session }) }));
-// The factory is hoisted, so defer access to the database until the route calls it.
-vi.mock("@/lib/prisma", () => ({ prisma: { $transaction: (...args: Parameters<PrismaClient["$transaction"]>) => database!.$transaction(...args) } }));
+// The factory is hoisted; access the client only when a route invokes a transaction.
+vi.mock("@/lib/prisma", () => ({
+  prisma: {
+    $transaction: <T>(callback: (tx: Prisma.TransactionClient) => Promise<T>, options?: { isolationLevel?: Prisma.TransactionIsolationLevel }) => database!.$transaction(callback, options),
+  },
+}));
 import { POST as reserveOrder } from "../../src/app/api/admin/warehouse/orders/[orderId]/reserve/route";
 
 const enabled = process.env.RUN_DB_TESTS === "true";
@@ -40,7 +44,7 @@ describeDb("actual warehouse reserve API: concurrent orders", () => {
       const invoke = (orderId: string) => reserveOrder(new Request(testRequest(`/api/admin/warehouse/orders/${orderId}/reserve`), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ warehouseId: warehouse.id, idempotencyKey: randomUUID() }) }), { params: Promise.resolve({ orderId }) });
       const responses = await Promise.all(orderIds.map(invoke));
       const statuses = responses.map(response => response.status).sort((a, b) => a - b);
-      // P2034 instead of a 409 exposes a missing retry/error-mapping behavior.
+      // P2034 instead of 409 exposes a missing retry/error-mapping behavior.
       expect(statuses).toEqual([200, 409]);
       expect(await db.orderFulfillment.count({ where: { orderId: { in: orderIds } } })).toBe(1);
       const available = await db.stockBalance.aggregate({ where: { warehouseId: warehouse.id, productId: product.id, bucket: "AVAILABLE" }, _sum: { quantity: true } });
