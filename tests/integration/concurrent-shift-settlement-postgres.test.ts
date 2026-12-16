@@ -51,10 +51,9 @@ const database = enabled ? new PrismaClient({ adapter: new PrismaPg({ connection
       expect((await invoke(76)).status).toBe(409);
       expect(await db.cashTransaction.count({ where: { shiftId: shift.id, type: "CASH_TO_ACCOUNTANT" } })).toBe(1);
     } finally {
-      await db.$executeRaw`DELETE FROM "AccountingAudit" WHERE "action" = 'SHIFT_SETTLED' AND "resourceId" = ${shift.id}`;
-      await db.cashTransaction.deleteMany({ where: { shiftId: shift.id } });
-      await db.driverShift.delete({ where: { id: shift.id } });
-      await db.user.deleteMany({ where: { id: { in: [accountant.id, driver.id] } } });
+      // AccountingAudit is intentionally immutable. Never delete or disable its guard.
+      // Keep the entire synthetic fixture in the disposable, local _test database;
+      // GitHub Actions destroys its PostgreSQL service after the job completes.
       session.id = "";
     }
   }, 30000);
