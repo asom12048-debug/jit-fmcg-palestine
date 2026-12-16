@@ -1,0 +1,70 @@
+name: Transaction atomicity and retry PostgreSQL
+
+on:
+  pull_request:
+    paths:
+      - "tests/integration/transaction-atomicity-postgres.test.ts"
+      - "tests/transaction-retry-contract.test.ts"
+      - "tests/integration/concurrent-shift-settlement-postgres.test.ts"
+      - "src/lib/prisma-errors.ts"
+      - "prisma/**"
+      - ".github/workflows/transaction-atomicity-postgres.yml"
+  push:
+    branches: [main]
+    paths:
+      - "tests/integration/transaction-atomicity-postgres.test.ts"
+      - "tests/transaction-retry-contract.test.ts"
+      - "tests/integration/concurrent-shift-settlement-postgres.test.ts"
+      - "src/lib/prisma-errors.ts"
+      - "prisma/**"
+      - ".github/workflows/transaction-atomicity-postgres.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  transaction-atomicity:
+    name: TX-01 to TX-03 / PostgreSQL
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: zawada_transactions_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d zawada_transactions_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/zawada_transactions_test?schema=public
+      RUN_DB_TESTS: "true"
+      AUTH_SECRET: ci-only-not-for-production
+      AUTH_TRUST_HOST: "true"
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --no-audit --no-fund
+      - run: npm run db:schema:merge
+      - run: npm run db:generate
+      - run: npm run db:deploy
+      - name: Run TX-01 rollback and TX-02 retry exhaustion contracts
+        run: |
+          test "$RUN_DB_TESTS" = true
+          npx vitest run tests/integration/transaction-atomicity-postgres.test.ts tests/transaction-retry-contract.test.ts --reporter=verbose
+      - name: Run TX-03 real settlement idempotency replay
+        run: |
+          test "$RUN_DB_TESTS" = true
+          npx vitest run tests/integration/concurrent-shift-settlement-postgres.test.ts --reporter=verbose
+      - name: PostgreSQL logs on failure
+        if: failure()
+        run: docker logs "${{ job.services.postgres.id }}" 2>&1 || true
