@@ -1,0 +1,27 @@
+# Staging application only. PostgreSQL must be provisioned separately with TLS,
+# separate runtime and migration users, and no production customer data.
+services:
+  app:
+    image: ${ZAWADA_IMAGE:?Set ZAWADA_IMAGE to an immutable commit-tagged image}
+    restart: unless-stopped
+    env_file:
+      - /etc/zawada/staging.env
+    ports:
+      - "127.0.0.1:3001:3000"
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://<scrubbed-url-domain>/api/health',{signal:AbortSignal.timeout(4000)}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
