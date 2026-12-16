@@ -1,3 +1,5 @@
 # Historical false positive: a hardcoded test-only request UUID, not an API credential.
 # Scope is one finding in one commit; current tests generate request UUIDs at runtime.
 28078306d39e7aeec71fed1f521d2212ab48e8df:tests/api-security-regressions.test.ts:generic-api-key:13
+# PR #77 historical test-only UUID. The test now generates it at runtime.
+ac22ee69b8d1c4647ae5bd020eb70304dc7355d2:tests/api/partial-delivery-route.test.ts:generic-api-key:26
