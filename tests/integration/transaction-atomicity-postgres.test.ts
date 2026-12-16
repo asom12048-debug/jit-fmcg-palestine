@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
 import { PrismaClient } from "@/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { withTransactionRetry } from "@/lib/prisma-errors";
 
 const enabled = process.env.RUN_DB_TESTS === "true";
 function testDatabase() {
