@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { testRequest } from "../helpers/test-request";
 import { HttpError } from "@/lib/authorize";
@@ -23,7 +24,7 @@ const base = {
   amountCollected: 20,
   signatureData: proof,
   proofImageData: proof,
-  idempotencyKey: "f4c92720-0f3e-4e82-8a6d-1b7e31f21a11",
+  idempotencyKey: randomUUID(),
   items: [{ orderItemId: itemId, deliveredQuantity: 2, returnedQuantity: 1, damagedQuantity: 0 }],
 };
 function send(body: unknown) {
