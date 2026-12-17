@@ -3,7 +3,7 @@ import { netPrice } from "@/lib/money";
 
 type Settings = { brand: string; headline: string; catalogTitle: string; offersTitle: string };
 export type ProductPresentation = { productId: string; displayName: string | null; productType: string | null; offerLabel: string | null; offerEnabled: boolean; description: string | null; imageUrl: string | null };
-const defaults: Settings = { brand: "زوّادة", headline: "توريد الجملة لمتجرك", catalogTitle: "كتالوج الجملة", offersTitle: "عروض الجملة" };
+const defaults: Settings = { brand: "زوادة", headline: "كل احتياجات متجرك بمكان واحد", catalogTitle: "المنتجات", offersTitle: "عروض الجملة" };
 export async function storefrontSettings() { const [row] = await prisma.$queryRaw<Settings[]>`SELECT "brand", "headline", "catalogTitle", "offersTitle" FROM "StorefrontSettings" WHERE "id" = 1`; return row ?? defaults; }
 export async function storefrontPresentation(productId: string | null = null) { return prisma.$queryRaw<ProductPresentation[]>`SELECT "productId", "displayName", "productType", "offerLabel", "offerEnabled", "description", "imageUrl" FROM "StorefrontProduct" WHERE (${productId}::text IS NULL OR "productId" = ${productId})`; }
 export async function storefrontProducts(productId: string | null = null) {
