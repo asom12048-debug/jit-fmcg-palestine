@@ -134,7 +134,7 @@ jobs:
 
   baseline-evidence:
     name: Publish sanitized main baseline evidence
-    if: always()
+    if: ${{ always() }}
     needs: [secret-scan, verify]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -174,5 +174,20 @@ jobs:
           SECRET_SCAN_RESULT: ${{ needs.secret-scan.result }}
           VERIFY_RESULT: ${{ needs.verify.result }}
         run: |
-          test "$SECRET_SCAN_RESULT" = "success"
-          test "$VERIFY_RESULT" = "success"
+          set -euo pipefail
+          echo "Gitleaks status: ${SECRET_SCAN_RESULT:-missing}"
+          echo "Verify status: ${VERIFY_RESULT:-missing}"
+          failed=0
+          if [[ "$SECRET_SCAN_RESULT" != "success" ]]; then
+            echo "::error title=Gitleaks gate::Secret scan must succeed; observed '${SECRET_SCAN_RESULT:-missing}'."
+            failed=1
+          fi
+          if [[ "$VERIFY_RESULT" != "success" ]]; then
+            echo "::error title=Verify gate::Verification must succeed; observed '${VERIFY_RESULT:-missing}'. Check for cancellation, timeout, or a failed test."
+            failed=1
+          fi
+          if (( failed )); then
+            echo "::notice::Sanitized evidence artifact was uploaded for diagnosis; no gate was bypassed."
+            exit 1
+          fi
+          echo "All baseline gates passed."
