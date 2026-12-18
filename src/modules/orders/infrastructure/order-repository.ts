@@ -4,6 +4,7 @@ import { D, money } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
 import { unlockedReward } from "@/lib/reward-unlock";
 import type { CreateOrderInput } from "../application/order-service";
+import { orderPricingArithmetic } from "../application/order-pricing-adapter";
 import { assertOrderEligibility, assertReplayIntent, OrderCreationPolicyError } from "../application/order-creation-policy";
 import { exceedsDailySpend } from "../domain/order-limits";
 import { priceOrder } from "../domain/order-pricing";
@@ -33,7 +34,7 @@ export async function createOrderInRepository(ownerId: string, input: CreateOrde
       const ids = [...new Set(input.items.map(item => item.productId))];
       const products = await transaction.product.findMany({ where: { id: { in: ids }, isActive: true } });
       if (products.length !== ids.length) throw new HttpError(400, "INVALID_PRODUCT");
-      const { lines, subtotal, saved, earned } = priceOrder(input.items, products);
+      const { lines, subtotal, saved, earned } = priceOrder(input.items, products.map(p => ({ id: p.id, wholesalePrice: p.wholesalePrice.toString(), discountPercentage: p.discountPercentage.toString(), cashbackPercentage: p.cashbackPercentage.toString() })), orderPricingArithmetic);
       const available = input.redeemCashback ? await unlockedReward(store.id, transaction) : D(0);
       if (input.redeemCashback && available.lte(0)) throw new HttpError(422, "حوّل المكافآت المثبتة إلى رصيد شراء قبل استخدامها.");
       const redeemed = Prisma.Decimal.min(available, D(store.cashbackBalance), subtotal);

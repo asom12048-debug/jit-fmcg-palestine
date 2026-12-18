@@ -3,6 +3,7 @@ import { createOrderRequestSchema } from "@/contracts/api";
 import { D, money } from "@/lib/money";
 import { assertOrderEligibility, assertReplayIntent, OrderCreationPolicyError } from "./order-creation-policy";
 import { OrderUseCaseError } from "./order-errors";
+import { orderPricingArithmetic } from "./order-pricing-adapter";
 import type { OrderRepository } from "./order-repository-port";
 import type { OrderTransactionRunner } from "./order-transaction-port";
 import { exceedsDailySpend } from "../domain/order-limits";
@@ -34,7 +35,7 @@ export function createOrderService<TOrder extends { id: string }>(repository: Or
         const ids = [...new Set(input.items.map(item => item.productId))];
         const products = await tx.findActiveProducts(ids);
         if (products.length !== ids.length) throw new OrderUseCaseError("INVALID_PRODUCT");
-        const { lines, subtotal, saved, earned } = priceOrder(input.items, products);
+        const { lines, subtotal, saved, earned } = priceOrder(input.items, products, orderPricingArithmetic);
         const available = input.redeemCashback ? D(await tx.getUnlockedReward(store.id)) : D(0);
         if (input.redeemCashback && available.lte(0)) throw new OrderUseCaseError("REWARD_NOT_UNLOCKED");
         const reward = [available, D(store.cashbackBalance), subtotal].reduce((min, value) => value.lt(min) ? value : min);
