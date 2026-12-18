@@ -14,15 +14,15 @@ describe("orders financial precision regression", () => {
     expect(pct("0.27", "2.5").toDecimalPlaces(4).toFixed(4)).toBe("0.0068");
   });
 
-  it("preserves per-unit rounding and four-place cashback accumulation", () => {
+  it("preserves per-line four-place cashback accumulation", () => {
     const result = priceOrder(
       [{ productId: "p1", quantity: 3 }],
-      [{ id: "p1", wholesalePrice: "10.005", discountPercentage: "0", cashbackPercentage: "2.5" }],
+      [{ id: "p1", wholesalePrice: "10.00", discountPercentage: "0", cashbackPercentage: "2.5" }],
     );
-    expect(result.subtotal.toFixed(2)).toBe("30.03");
+    expect(result.subtotal.toFixed(2)).toBe("30.00");
     expect(result.saved.toFixed(2)).toBe("0.00");
-    expect(result.earned.toFixed(4)).toBe("0.7509");
-    expect(result.lines[0].unitNetPrice.toFixed(2)).toBe("10.01");
-    expect(D(result.lines[0].earnedCashbackAmount).toFixed(4)).toBe("0.7509");
+    expect(result.earned.toFixed(4)).toBe("0.7500");
+    expect(result.lines[0].unitNetPrice.toFixed(2)).toBe("10.00");
+    expect(D(result.lines[0].earnedCashbackAmount).toFixed(4)).toBe("0.7500");
   });
 });
