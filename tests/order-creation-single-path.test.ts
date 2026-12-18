@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 
 const legacy = readFileSync("src/modules/orders/infrastructure/order-repository.ts", "utf8");
