@@ -7,6 +7,14 @@ describe("order idempotency domain policy", () => {
   it("accepts an identical intent regardless of line order", () => {
     expect(sameOrderIntent(original, { ...original, items: [...original.items].reverse() })).toBe(true);
   });
+  it("accepts reordered duplicate product lines with different quantities", () => {
+    const intent: OrderIntent = { ...original, items: [{ productId: "a", quantity: 2 }, { productId: "a", quantity: 5 }, { productId: "b", quantity: 1 }] };
+    expect(sameOrderIntent(intent, { ...intent, items: [intent.items[1], intent.items[2], intent.items[0]] })).toBe(true);
+  });
+  it("rejects changed quantities even with duplicate product lines", () => {
+    const intent: OrderIntent = { ...original, items: [{ productId: "a", quantity: 2 }, { productId: "a", quantity: 5 }] };
+    expect(sameOrderIntent(intent, { ...intent, items: [{ productId: "a", quantity: 2 }, { productId: "a", quantity: 6 }] })).toBe(false);
+  });
   it("rejects replay by another retailer", () => {
     expect(sameOrderIntent(original, { ...original, retailerId: "store-2" })).toBe(false);
   });
