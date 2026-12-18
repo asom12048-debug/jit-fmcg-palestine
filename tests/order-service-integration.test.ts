@@ -8,7 +8,17 @@ type Order = { id: string; retailerId: string };
 function setup() {
   const list = vi.fn<OrderRepository<Order>["list"]>(async (_role, ownerId) => [{ id: "order-1", retailerId: ownerId }]);
   const repository: OrderRepository<Order> = { list };
-  const runner: OrderTransactionRunner<Order> = { withTransaction: vi.fn(async work => work({ findStoreByOwner: async () => null } as OrderTransaction<Order>)) };
+  const transaction: OrderTransaction<Order> = {
+    findStoreByOwner: vi.fn(async () => null),
+    findOrderByKey: vi.fn(async () => null),
+    findOriginalIntent: vi.fn(async () => ({ id: "order-1", retailerId: "store-1", redeemCashbackRequested: false, items: [] })),
+    getActivity: vi.fn(async () => ({ dailyCount: 0, dailyPayable: "0", lastOrderAt: null })),
+    findActiveProducts: vi.fn(async () => []),
+    getUnlockedReward: vi.fn(async () => "0"),
+    insertOrder: vi.fn(async () => ({ id: "order-1", retailerId: "store-1" })),
+    redeemReward: vi.fn(async () => true),
+  };
+  const runner: OrderTransactionRunner<Order> = { withTransaction: vi.fn(async work => work(transaction)) };
   return { service: createOrderService(repository, runner, orderPricingArithmetic), list, runner };
 }
 describe("orders application/repository port integration", () => {
