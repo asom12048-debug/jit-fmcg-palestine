@@ -3,10 +3,10 @@ import { apiSuccess } from "@/lib/api-response";
 import { apiError, requireRole } from "@/lib/authorize";
 import { createOrderService } from "@/modules/orders/application/order-service";
 import { prismaOrderRepository } from "@/modules/orders/infrastructure/prisma-order-repository";
+import { prismaOrderTransactionRunner } from "@/modules/orders/infrastructure/prisma-order-transaction";
 import { serializeOrder } from "@/modules/orders/presentation/order-response";
 
-// HTTP composition root: select the infrastructure adapter without coupling application to it.
-const orders = createOrderService(prismaOrderRepository);
+const orders = createOrderService(prismaOrderRepository, prismaOrderTransactionRunner);
 
 export async function POST(request: Request) {
   try {
