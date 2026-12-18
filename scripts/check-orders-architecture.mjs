@@ -66,7 +66,6 @@ function dependencies(file) {
   return found;
 }
 function forbidden(file, specifier, resolved) {
-  const target = resolved || specifier;
   const prisma = /^(?:@prisma\/|prisma$|@\/generated\/prisma|@\/lib\/prisma)/.test(specifier) || (resolved && (inside(resolved, generated) || normalized(resolved) === 'src/lib/prisma.ts'));
   if (inside(file, domain)) {
     if (prisma || /^(?:next(?:\/|$)|react(?:\/|$))/.test(specifier) || (resolved && !inside(resolved, domain))) {
@@ -78,11 +77,13 @@ function forbidden(file, specifier, resolved) {
       failures.add(`Application boundary: ${normalized(file)} -> ${specifier}`);
     }
   }
-  return target;
 }
 function load(file) {
   if (examined.has(file)) return;
   examined.add(file);
+  // Generated Prisma is third-party output, not project-authored architecture.
+  // Still record edges INTO it so domain/application transitive leakage is detected.
+  if (inside(file, generated)) { graph.set(file, []); return; }
   const edges = [];
   for (const specifier of dependencies(file)) {
     const resolved = resolveLocal(file, specifier);
@@ -96,7 +97,7 @@ function load(file) {
 }
 for (const file of files(ordersRoot)) load(file);
 const roots = [...graph.keys()].filter(file => inside(file, domain) || inside(file, application));
-const prismaTarget = file => inside(file, generated) || normalized(file) === 'src/lib/prisma.ts' || /\/generated\/prisma\//.test(normalized(file));
+const prismaTarget = file => inside(file, generated) || normalized(file) === 'src/lib/prisma.ts';
 for (const entry of roots) {
   const seen = new Set();
   const walk = (node, chain) => {
@@ -111,6 +112,7 @@ const visiting = new Set();
 const visited = new Set();
 const stack = [];
 function cycles(node) {
+  if (inside(node, generated)) return;
   if (visiting.has(node)) {
     const at = stack.indexOf(node);
     failures.add(`Dependency cycle: ${[...stack.slice(at), node].map(normalized).join(' -> ')}`);
