@@ -1,14 +1,13 @@
 import { prisma } from "@/lib/prisma";
 import type { CreateOrderInput } from "../application/order-service";
+import { createOrderService } from "../application/order-service";
+import { orderPricingArithmetic } from "./order-pricing-adapter";
 import { orderSelect } from "./order-record";
 import { prismaOrderTransactionRunner } from "./prisma-order-transaction";
 
-/** Compatibility entry point: never duplicate business decisions or database writes here. */
-export async function createOrderInRepository(ownerId: string, input: CreateOrderInput) {
-  // Dynamic import avoids a module-initialization cycle with the repository adapter.
-  const { createOrderService } = await import("../application/order-service");
-  const { prismaOrderRepository } = await import("./prisma-order-repository");
-  return createOrderService(prismaOrderRepository, prismaOrderTransactionRunner).createOrder(ownerId, input);
+/** Compatibility entry point delegates to the single transaction-scoped use case. */
+export function createOrderInRepository(ownerId: string, input: CreateOrderInput) {
+  return createOrderService({ list: listOrdersInRepository }, prismaOrderTransactionRunner, orderPricingArithmetic).createOrder(ownerId, input);
 }
 
 export async function listOrdersInRepository(role: "RETAILER" | "ADMIN", ownerId: string) {

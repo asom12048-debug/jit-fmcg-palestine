@@ -1,21 +1,27 @@
 import type { z } from "zod";
 import { createOrderRequestSchema } from "@/contracts/api";
-import { D, money } from "@/lib/money";
 import { assertOrderEligibility, assertReplayIntent, OrderCreationPolicyError } from "./order-creation-policy";
 import { OrderUseCaseError } from "./order-errors";
-import { orderPricingArithmetic } from "./order-pricing-adapter";
 import type { OrderRepository } from "./order-repository-port";
 import type { OrderTransactionRunner } from "./order-transaction-port";
 import { exceedsDailySpend } from "../domain/order-limits";
-import { priceOrder } from "../domain/order-pricing";
+import { priceOrder, type PricingArithmetic, type PricingDecimal } from "../domain/order-pricing";
 
 export type CreateOrderInput = z.infer<typeof createOrderRequestSchema>;
+export interface OrderDecimal<T> extends PricingDecimal<T> {
+  lt(value: T): boolean;
+  lte(value: T | number): boolean;
+  gt(value: T | number): boolean;
+}
+export interface OrderArithmetic<T extends OrderDecimal<T>> extends PricingArithmetic<T> {}
 
-/** Application use case; all reads and writes for a new order share one transaction. */
-export function createOrderService<TOrder extends { id: string }>(repository: OrderRepository<TOrder>, runner?: OrderTransactionRunner<TOrder>) {
+/** One transaction-scoped use case; arithmetic is injected by the composition root. */
+export function createOrderService<TOrder extends { id: string }, T extends OrderDecimal<T>>(
+  repository: OrderRepository<TOrder>, runner: OrderTransactionRunner<TOrder>, arithmetic: OrderArithmetic<T>,
+) {
+  const D = arithmetic.decimal;
   return {
     async createOrder(ownerId: string, input: CreateOrderInput) {
-      if (!runner) return repository.create(ownerId, input);
       return runner.withTransaction(async tx => {
         const store = await tx.findStoreByOwner(ownerId);
         if (!store?.isActive) throw new OrderUseCaseError("RETAILER_STORE_INACTIVE");
@@ -31,15 +37,15 @@ export function createOrderService<TOrder extends { id: string }>(repository: Or
         const now = new Date();
         const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
         const activity = await tx.getActivity(store.id, dayStart);
-        assertOrderEligibility({ dailyCount: activity.dailyCount, dailyLimit: store.dailyOrderLimit, lastOrderAt: activity.lastOrderAt, cooldownMinutes: store.orderCooldownMinutes, now: new Date(), items: input.items });
+        assertOrderEligibility({ dailyCount: activity.dailyCount, dailyLimit: store.dailyOrderLimit, lastOrderAt: activity.lastOrderAt, cooldownMinutes: store.orderCooldownMinutes, now, items: input.items });
         const ids = [...new Set(input.items.map(item => item.productId))];
         const products = await tx.findActiveProducts(ids);
         if (products.length !== ids.length) throw new OrderUseCaseError("INVALID_PRODUCT");
-        const { lines, subtotal, saved, earned } = priceOrder(input.items, products, orderPricingArithmetic);
+        const { lines, subtotal, saved, earned } = priceOrder(input.items, products, arithmetic);
         const available = input.redeemCashback ? D(await tx.getUnlockedReward(store.id)) : D(0);
         if (input.redeemCashback && available.lte(0)) throw new OrderUseCaseError("REWARD_NOT_UNLOCKED");
         const reward = [available, D(store.cashbackBalance), subtotal].reduce((min, value) => value.lt(min) ? value : min);
-        const finalPayable = money(subtotal.sub(reward));
+        const finalPayable = arithmetic.money(subtotal.sub(reward));
         if (exceedsDailySpend(D(activity.dailyPayable), finalPayable, D(store.maxDailySpend))) throw new OrderUseCaseError("DAILY_SPEND_LIMIT_EXCEEDED");
         const created = await tx.insertOrder({
           idempotencyKey: input.idempotencyKey, redeemCashbackRequested: input.redeemCashback, retailerId: store.id,
