@@ -13,7 +13,7 @@ export function checkOrderFrequency(input: Readonly<{
   return null;
 }
 
-/** Preserves the existing strict greater-than daily spending boundary. */
-export function exceedsDailySpend(currentTotal: { add(value: unknown): { gt(value: unknown): boolean } }, nextAmount: unknown, maximum: unknown): boolean {
+/** Works with decimal values without importing the persistence library. */
+export function exceedsDailySpend<T extends { add(value: T): T; gt(value: T): boolean }>(currentTotal: T, nextAmount: T, maximum: T): boolean {
   return currentTotal.add(nextAmount).gt(maximum);
 }
