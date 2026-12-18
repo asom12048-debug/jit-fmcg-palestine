@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { unlockedReward } from "@/lib/reward-unlock";
 import type { CreateOrderInput } from "../application/order-service";
 import { sameOrderIntent } from "../domain/order-idempotency";
+import { checkOrderFrequency, exceedsDailySpend } from "../domain/order-limits";
 import { priceOrder } from "../domain/order-pricing";
 import { orderSelect } from "./order-record";
 
@@ -27,8 +28,8 @@ export async function createOrderInRepository(ownerId: string, input: CreateOrde
       transaction.order.aggregate({ where: { retailerId: store.id, createdAt: { gte: startOfToday() } }, _count: true, _sum: { finalPayableCod: true } }),
       transaction.order.findFirst({ where: { retailerId: store.id }, orderBy: { createdAt: "desc" } }),
     ]);
-    if (today._count >= store.dailyOrderLimit) throw new HttpError(429, "DAILY_ORDER_LIMIT_REACHED");
-    if (lastOrder && Date.now() - lastOrder.createdAt.getTime() < store.orderCooldownMinutes * 60_000) throw new HttpError(429, "ORDER_COOLDOWN_ACTIVE");
+    const frequencyViolation = checkOrderFrequency({ dailyCount: today._count, dailyLimit: store.dailyOrderLimit, lastOrderAt: lastOrder?.createdAt ?? null, cooldownMinutes: store.orderCooldownMinutes, now: new Date() });
+    if (frequencyViolation) throw new HttpError(429, frequencyViolation);
     const ids = [...new Set(input.items.map(item => item.productId))];
     if (ids.length !== input.items.length) throw new HttpError(400, "DUPLICATE_PRODUCT");
     const products = await transaction.product.findMany({ where: { id: { in: ids }, isActive: true } });
@@ -38,7 +39,7 @@ export async function createOrderInRepository(ownerId: string, input: CreateOrde
     if (input.redeemCashback && available.lte(0)) throw new HttpError(422, "حوّل المكافآت المثبتة إلى رصيد شراء قبل استخدامها.");
     const redeemed = Prisma.Decimal.min(available, D(store.cashbackBalance), subtotal);
     const finalPayable = money(subtotal.sub(redeemed));
-    if (D(today._sum.finalPayableCod ?? 0).add(finalPayable).gt(store.maxDailySpend)) throw new HttpError(422, "DAILY_SPEND_LIMIT_EXCEEDED");
+    if (exceedsDailySpend(D(today._sum.finalPayableCod ?? 0), finalPayable, store.maxDailySpend)) throw new HttpError(422, "DAILY_SPEND_LIMIT_EXCEEDED");
     const created = await transaction.order.create({ data: { idempotencyKey: input.idempotencyKey, redeemCashbackRequested: input.redeemCashback, retailerId: store.id, subtotalAmount: subtotal, totalDiscountSaved: saved, totalCashbackEarned: earned, redeemedCashback: redeemed.toDecimalPlaces(4), finalPayableCod: finalPayable, items: { createMany: { data: lines } } }, select: orderSelect });
     if (redeemed.gt(0)) {
       const changed = await transaction.$executeRaw`UPDATE "RetailerRewardUnlock" SET "amount" = "amount" - ${redeemed} WHERE "retailerId" = ${store.id} AND "amount" >= ${redeemed}`;
