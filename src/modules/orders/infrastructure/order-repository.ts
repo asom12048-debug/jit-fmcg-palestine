@@ -4,6 +4,7 @@ import { D, money } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
 import { unlockedReward } from "@/lib/reward-unlock";
 import type { CreateOrderInput } from "../application/order-service";
+import { sameOrderIntent } from "../domain/order-idempotency";
 import { priceOrder } from "../domain/order-pricing";
 import { orderSelect } from "./order-record";
 
@@ -16,10 +17,10 @@ export async function createOrderInRepository(ownerId: string, input: CreateOrde
     const existing = await transaction.order.findUnique({ where: { idempotencyKey: input.idempotencyKey }, select: orderSelect });
     if (existing) {
       const existingIntent = await transaction.order.findUniqueOrThrow({ where: { id: existing.id }, select: { retailerId: true, redeemCashbackRequested: true, items: { select: { productId: true, quantity: true } } } });
-      if (existingIntent.retailerId !== store.id || existingIntent.redeemCashbackRequested !== input.redeemCashback) throw new HttpError(409, "IDEMPOTENCY_KEY_CONFLICT");
-      const requested = [...input.items].sort((a, b) => a.productId.localeCompare(b.productId));
-      const recorded = existingIntent.items.map(item => ({ productId: item.productId, quantity: item.quantity })).sort((a, b) => a.productId.localeCompare(b.productId));
-      if (JSON.stringify(requested) !== JSON.stringify(recorded)) throw new HttpError(409, "IDEMPOTENCY_KEY_CONFLICT");
+      if (!sameOrderIntent(
+        { retailerId: existingIntent.retailerId, redeemCashback: existingIntent.redeemCashbackRequested, items: existingIntent.items },
+        { retailerId: store.id, redeemCashback: input.redeemCashback, items: input.items },
+      )) throw new HttpError(409, "IDEMPOTENCY_KEY_CONFLICT");
       return { order: existing, replayed: true as const };
     }
     const [today, lastOrder] = await Promise.all([
