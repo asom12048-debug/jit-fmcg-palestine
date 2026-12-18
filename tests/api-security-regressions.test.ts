@@ -34,7 +34,7 @@ describe("API security regressions", () => {
     expect(coordinator).toContain("IDEMPOTENCY_KEY_CONFLICT");
     expect(policy).toContain("original.retailerId !== requested.retailerId");
     expect(policy).toContain("original.redeemCashback !== requested.redeemCashback");
-    expect(repository).toContain("createOrderService(prismaOrderRepository, prismaOrderTransactionRunner)");
+    expect(repository).toContain("createOrderService({ list: listOrdersInRepository }, prismaOrderTransactionRunner, orderPricingArithmetic)");
   });
   it("uses explicit order DTO allowlists and excludes internal fields", () => {
     const route = source("src/app/api/orders/route.ts");
