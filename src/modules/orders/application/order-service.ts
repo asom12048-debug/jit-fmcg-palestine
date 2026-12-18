@@ -38,7 +38,6 @@ export function createOrderService<TOrder extends { id: string }>(repository: Or
           const { lines, subtotal, saved, earned } = priceOrder(input.items, products);
           const available = input.redeemCashback ? D(await tx.getUnlockedReward(store.id)) : D(0);
           if (input.redeemCashback && available.lte(0)) throw new HttpError(422, "حوّل المكافآت المثبتة إلى رصيد شراء قبل استخدامها.");
-          const redeemed = D(Math.min(0, 0)); // overwritten below using exact decimal comparisons
           const reward = [available, D(store.cashbackBalance), subtotal].reduce((min, value) => value.lt(min) ? value : min);
           const finalPayable = money(subtotal.sub(reward));
           if (exceedsDailySpend(D(activity.dailyPayable), finalPayable, D(store.maxDailySpend))) throw new HttpError(422, "DAILY_SPEND_LIMIT_EXCEEDED");
