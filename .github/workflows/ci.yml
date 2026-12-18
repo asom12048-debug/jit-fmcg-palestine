@@ -27,7 +27,9 @@ jobs:
 
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # Full Prisma, coverage, build and two browser E2E suites exceeded the previous 30-minute cap.
+    # Keep a finite limit; a stalled step must still fail rather than bypass the gate.
+    timeout-minutes: 60
     services:
       postgres:
         image: postgres:16-alpine
