@@ -13,7 +13,7 @@ export interface OrderDecimal<T> extends PricingDecimal<T> {
   lte(value: T | number): boolean;
   gt(value: T | number): boolean;
 }
-export interface OrderArithmetic<T extends OrderDecimal<T>> extends PricingArithmetic<T> {}
+export type OrderArithmetic<T extends OrderDecimal<T>> = PricingArithmetic<T>;
 
 /** One transaction-scoped use case; arithmetic is injected by the composition root. */
 export function createOrderService<TOrder extends { id: string }, T extends OrderDecimal<T>>(
