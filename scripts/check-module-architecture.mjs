@@ -34,6 +34,10 @@ const layerOf = file => {
   const part = relative(resolve(modules, context), file).split(sep)[0];
   return ['domain', 'application', 'infrastructure', 'presentation', 'contracts'].includes(part) ? part : null;
 };
+const publicEntry = (file, context) => {
+  const path = relative(resolve(modules, context), file).split(sep).join('/');
+  return ['index.ts', 'index.tsx', 'index.js'].includes(path) || path.startsWith('contracts/');
+};
 const walkFiles = dir => readdirSync(dir, { withFileTypes: true }).flatMap(e => {
   const file = join(dir, e.name);
   if (e.isSymbolicLink()) { failures.add(`Symlink in module tree: ${label(file)}`); return []; }
@@ -72,10 +76,7 @@ function check(file, spec, target, line) {
   const from = contextOf(file), to = target && contextOf(target);
   const layer = layerOf(file), targetLayer = target && layerOf(target);
   const location = `${label(file)}:${line} -> ${spec}`;
-  if (from && to && from !== to) {
-    const relativeTarget = relative(resolve(modules, to), target).split(sep).join('/');
-    if (!['index.ts', 'index.tsx', 'index.js'].includes(relativeTarget) && !relativeTarget.startsWith('contracts/')) failures.add(`Cross-module private import: ${location}`);
-  }
+  if (from && to && from !== to && !publicEntry(target, to)) failures.add(`Cross-module private import: ${location}`);
   if (layer === 'domain' && (framework(spec) || prisma(spec, target) || target && !inside(target, resolve(modules, from, 'domain')))) failures.add(`Domain boundary: ${location}`);
   if (layer === 'application' && (framework(spec) || prisma(spec, target) || from === to && ['infrastructure', 'presentation'].includes(targetLayer))) failures.add(`Application boundary: ${location}`);
   if (layer === 'contracts' && (framework(spec) || prisma(spec, target) || from === to && ['infrastructure', 'presentation'].includes(targetLayer))) failures.add(`Contract boundary: ${location}`);
@@ -98,7 +99,8 @@ for (const context of contexts) {
   if (!files.length) failures.add(`Empty module: ${context}`);
   for (const file of files) load(file);
 }
-// Detect transitive leaks even through shared helpers outside src/modules.
+// Follow dependency chains through shared helpers, but do not mistake a public
+// entry point's own private implementation for a consumer's private import.
 for (const file of inspected) {
   if (!['domain', 'application', 'contracts'].includes(layerOf(file))) continue;
   const seen = new Set([file]);
@@ -109,9 +111,19 @@ for (const file of inspected) {
       if (seen.has(next)) continue;
       seen.add(next);
       const origin = layerOf(file), context = contextOf(file);
-      const invalid = prisma('', next) || (context === contextOf(next) && (origin === 'domain' && layerOf(next) !== 'domain' || ['application', 'contracts'].includes(origin) && ['infrastructure', 'presentation'].includes(layerOf(next))));
-      if (invalid) failures.add(`Transitive boundary: ${[...chain, next].map(label).join(' -> ')}`);
-      else stack.push([next, [...chain, next]]);
+      const other = contextOf(next);
+      const path = [...chain, next].map(label).join(' -> ');
+      // A shared helper is not a public API. Once an edge enters another
+      // domain, its destination must be that domain's public boundary.
+      if (other && other !== context && !contextOf(node) && !publicEntry(next, other)) {
+        failures.add(`Transitive cross-module private import: ${path}`);
+        continue;
+      }
+      const invalid = prisma('', next) || (context === other && (origin === 'domain' && layerOf(next) !== 'domain' || ['application', 'contracts'].includes(origin) && ['infrastructure', 'presentation'].includes(layerOf(next))));
+      if (invalid) failures.add(`Transitive boundary: ${path}`);
+      else if (!other || other === context) stack.push([next, [...chain, next]]);
+      // Public cross-module entry points are intentionally opaque here;
+      // their own dependencies are checked from their own module's roots.
     }
   }
 }
