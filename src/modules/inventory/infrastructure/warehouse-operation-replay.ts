@@ -1,7 +1,8 @@
 export type WarehouseOperation = 'PICK' | 'LOAD';
-export type MovementIdentity = { type: WarehouseOperation; bucket: string; referenceType: string; referenceId: string; actorId: string; idempotencyKey: string };
+/** Prisma returns the full StockMovementType enum even when filtered to PICK/LOAD. */
+export type MovementIdentity = { type: string; bucket: string; referenceType: string; referenceId: string; actorId: string; idempotencyKey: string };
 export interface ReplayMovementReader {
-  stockMovement: { findMany(args: { where: { type: WarehouseOperation; idempotencyKey: { in: string[] } }; select: { type: true; bucket: true; referenceType: true; referenceId: true; actorId: true; idempotencyKey: true } }): Promise<MovementIdentity[]> };
+  stockMovement: { findMany(args: { where: { type: WarehouseOperation; idempotencyKey: { in: string[] } }; select: { type: true; bucket: true; referenceType: true; referenceId: true; actorId: true; idempotencyKey: true } }): PromiseLike<MovementIdentity[]> };
 }
 
 /** A completed state alone is not proof that the caller owns the operation's replay key. */

@@ -4,7 +4,9 @@ import { reservationFingerprint } from '../domain/reservation-idempotency';
 
 const identity = { orderId: 'o', warehouseId: 'w', actorId: 'a', idempotencyKey: 'k', items: [{ orderItemId: 'i', productId: 'p', quantity: 2 }] };
 function tx(inserted: number, rows: unknown[] = []): ReservationIdentityTx {
-  return { $executeRaw: vi.fn(async () => inserted), $queryRaw: vi.fn(async () => rows) };
+  const execute = vi.fn(async () => inserted);
+  const query = vi.fn(async <T = unknown>(_query: TemplateStringsArray, ..._values: unknown[]): Promise<T> => rows as T);
+  return { $executeRaw: execute, $queryRaw: query };
 }
 describe('durable reservation identity claim', () => {
   it('claims a new identity inside the supplied transaction', async () => {
