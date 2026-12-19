@@ -34,6 +34,7 @@ function validateTestDatabase(value: string) {
   }
   if (url.searchParams.get("schema") && url.searchParams.get("schema") !== "public") throw new Error("Unexpected base schema");
   if (url.searchParams.has("sslmode") && url.searchParams.get("sslmode") !== "disable") throw new Error("SSL database connections are not permitted in disposable tests");
+  if (url.searchParams.has("options")) throw new Error("Unexpected PostgreSQL connection options");
   if (!/^delivery_test_[a-f0-9]{32}$/.test(schemaName)) throw new Error("Unsafe test schema identifier");
   return url;
 }
@@ -57,11 +58,17 @@ describeDb("assigned order delivery through the real API and PostgreSQL", () => 
     admin = new PrismaClient({ adapter: new PrismaPg({ connectionString: url.toString() }, { schema: "public" }) });
     await admin.$executeRawUnsafe(`CREATE SCHEMA "${schemaName}"`);
     schemaCreated = true;
-    // db:deploy uses scripts/migrate.ts, which now explicitly sets search_path
-    // from DATABASE_URL's schema parameter before applying any migrations.
+    // The migration runner explicitly selects search_path from the schema URL parameter.
     execFileSync("npm", ["run", "db:deploy"], { env: { ...process.env, DATABASE_URL: isolatedUrl.toString() }, stdio: "pipe", timeout: 120_000 });
-    state.client = new PrismaClient({ adapter: new PrismaPg({ connectionString: isolatedUrl.toString() }, { schema: schemaName }) });
+    // PrismaPg's schema option qualifies ORM models, but raw SQL in
+    // loadDriverOrderGps uses unqualified table names. Configure the pg
+    // connection's search_path as well, on every pooled connection.
+    const runtimeUrl = new URL(isolatedUrl);
+    runtimeUrl.searchParams.set("options", `-csearch_path=${schemaName}`);
+    state.client = new PrismaClient({ adapter: new PrismaPg({ connectionString: runtimeUrl.toString() }, { schema: schemaName }) });
     await state.client.$connect();
+    const active = await state.client.$queryRaw<Array<{ name: string | null }>>`SELECT current_schema() AS name`;
+    expect(active[0]?.name).toBe(schemaName);
     const tables = await state.client.$queryRaw<Array<{ name: string }>>`
       SELECT table_name AS name FROM information_schema.tables
       WHERE table_schema = ${schemaName}
