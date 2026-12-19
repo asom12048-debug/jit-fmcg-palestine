@@ -1,6 +1,6 @@
 import ts from 'typescript';
-import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
-import { dirname, extname, join, relative, resolve, sep } from 'node:path';
+import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
+import { extname, join, relative, resolve, sep } from 'node:path';
 
 // Fail closed. Scan every module, including modules added in future PRs.
 const root = process.cwd();
