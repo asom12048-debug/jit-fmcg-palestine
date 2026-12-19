@@ -6,9 +6,10 @@ import { OrderCreationPolicyError } from "@/modules/orders/application/order-cre
 import { OrderUseCaseError } from "@/modules/orders/application/order-errors";
 import { prismaOrderRepository } from "@/modules/orders/infrastructure/prisma-order-repository";
 import { prismaOrderTransactionRunner } from "@/modules/orders/infrastructure/prisma-order-transaction";
+import { orderPricingArithmetic } from "@/modules/orders/infrastructure/order-pricing-adapter";
 import { serializeOrder } from "@/modules/orders/presentation/order-response";
 
-const orders = createOrderService(prismaOrderRepository, prismaOrderTransactionRunner);
+const orders = createOrderService(prismaOrderRepository, prismaOrderTransactionRunner, orderPricingArithmetic);
 
 function mapOrderError(error: unknown): unknown {
   if (error instanceof OrderCreationPolicyError) {

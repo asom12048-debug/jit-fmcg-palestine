@@ -1,20 +1,15 @@
 name: build-and-api-tests
-
 on:
   push:
   pull_request:
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
   secret-scan:
     name: Gitleaks secret scan
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    permissions:
-      contents: read
     steps:
       - name: Checkout full history
         uses: actions/checkout@v7
@@ -27,7 +22,7 @@ jobs:
 
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:16-alpine
@@ -47,7 +42,6 @@ jobs:
       AUTH_SECRET: ci-only-secret-change-in-production-123456789
       AUTH_TRUST_HOST: "true"
       RUN_DB_TESTS: "true"
-
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -84,13 +78,31 @@ jobs:
         run: npm run test:coverage
       - name: Production build
         run: npm run build
+
+  browser-e2e:
+    name: Playwright browser E2E shard ${{ matrix.shard }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      CI: "true"
+      AUTH_SECRET: ci-only-secret-change-in-production-123456789
+      AUTH_TRUST_HOST: "true"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Install locked dependencies
+        run: npm ci --prefer-offline --ignore-scripts --no-audit --no-fund
       - name: Install locked Playwright Chromium and system dependencies
         shell: bash
         run: |
           set -euo pipefail
-          # The runner's unrelated Microsoft package feed can return HTTP 403.
-          # Temporarily isolate only that feed for Playwright's apt invocation.
-          # Never bypass signature checks or ignore apt failures.
           disabled=()
           restore_sources() {
             for source in "${disabled[@]}"; do
@@ -101,7 +113,6 @@ jobs:
           for source in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
             [ -f "$source" ] || continue
             if grep -q 'packages.microsoft.com/ubuntu/24.04/prod' "$source"; then
-              # Fail safely rather than hiding any unrelated apt source.
               if grep -E '^(deb |URIs:)' "$source" | grep -Ev 'packages.microsoft.com/ubuntu/24.04/prod' | grep -q .; then
                 echo "Mixed apt source file; refusing to disable: $source" >&2
                 exit 1
@@ -111,41 +122,83 @@ jobs:
             fi
           done
           npx --no-install playwright install --with-deps chromium
-      - name: Playwright desktop and mobile Chromium
-        run: npx --no-install playwright test
+      - name: Run all Playwright projects in balanced shard
+        run: npx --no-install playwright test --shard=${{ matrix.shard }}/4
+      - name: Upload Playwright diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-shard-${{ matrix.shard }}-${{ github.run_attempt }}
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: warn
+          retention-days: 14
+
+  postgres-browser-e2e:
+    name: PostgreSQL E2E browser test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: jit_fmcg_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d jit_fmcg_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      CI: "true"
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/jit_fmcg_test?schema=public
+      AUTH_SECRET: ci-only-secret-change-in-production-123456789
+      AUTH_TRUST_HOST: "true"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Install locked dependencies
+        run: npm ci --prefer-offline --ignore-scripts --no-audit --no-fund
+      - name: Generate Prisma Client explicitly
+        run: npm run db:generate
+      - name: Apply migrations
+        run: npm run db:deploy
+      - name: Install Chromium
+        run: npx --no-install playwright install --with-deps chromium
       - name: PostgreSQL E2E browser test
         run: npm run test:e2e:db
-      - name: Upload mobile screenshots
-        if: ${{ !cancelled() && hashFiles('test-results/**/mobile-screenshots/*.png') != '' }}
+      - name: Upload PostgreSQL browser diagnostics
+        if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: hasad-mobile-screenshots-${{ github.run_attempt }}
-          path: test-results/**/mobile-screenshots/*.png
-          if-no-files-found: error
-          retention-days: 14
-      - name: Upload Playwright report
-        if: always() && hashFiles('playwright-report/**') != ''
-        uses: actions/upload-artifact@v7
-        with:
-          name: playwright-report-${{ github.job }}
-          path: playwright-report
-          if-no-files-found: error
+          name: postgres-browser-e2e-${{ github.run_attempt }}
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: warn
           retention-days: 14
 
   baseline-evidence:
     name: Publish sanitized main baseline evidence
-    if: always()
-    needs: [secret-scan, verify]
+    if: ${{ always() }}
+    needs: [secret-scan, verify, browser-e2e, postgres-browser-e2e]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    permissions:
-      contents: read
     steps:
       - name: Write sanitized evidence record
         shell: bash
         env:
           SECRET_SCAN_RESULT: ${{ needs.secret-scan.result }}
           VERIFY_RESULT: ${{ needs.verify.result }}
+          BROWSER_RESULT: ${{ needs.browser-e2e.result }}
+          POSTGRES_BROWSER_RESULT: ${{ needs.postgres-browser-e2e.result }}
         run: |
           mkdir -p baseline-evidence
           {
@@ -156,10 +209,12 @@ jobs:
             echo "- Ref: $GITHUB_REF"
             echo "- Workflow run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
             echo "- Attempt: $GITHUB_RUN_ATTEMPT"
-            echo "- Gitleaks secret scan: $SECRET_SCAN_RESULT"
-            echo "- Locked install, Prisma checks, migrations, typecheck, tests, production build and browser E2E: $VERIFY_RESULT"
+            echo "- Gitleaks: $SECRET_SCAN_RESULT"
+            echo "- Verify: $VERIFY_RESULT"
+            echo "- Browser E2E shards: $BROWSER_RESULT"
+            echo "- PostgreSQL browser E2E: $POSTGRES_BROWSER_RESULT"
             echo
-            echo "This record contains statuses and identifiers only. It intentionally excludes environment values, credentials, connection strings, logs and customer data."
+            echo "Sanitized statuses only; no credentials, logs or customer data."
           } > baseline-evidence/main-baseline.md
       - name: Upload sanitized baseline evidence
         uses: actions/upload-artifact@v7
@@ -168,11 +223,21 @@ jobs:
           path: baseline-evidence/main-baseline.md
           if-no-files-found: error
           retention-days: 90
-      - name: Enforce baseline gates
+      - name: Enforce all gates without bypass
         shell: bash
         env:
           SECRET_SCAN_RESULT: ${{ needs.secret-scan.result }}
           VERIFY_RESULT: ${{ needs.verify.result }}
+          BROWSER_RESULT: ${{ needs.browser-e2e.result }}
+          POSTGRES_BROWSER_RESULT: ${{ needs.postgres-browser-e2e.result }}
         run: |
-          test "$SECRET_SCAN_RESULT" = "success"
-          test "$VERIFY_RESULT" = "success"
+          set -euo pipefail
+          for gate in SECRET_SCAN_RESULT VERIFY_RESULT BROWSER_RESULT POSTGRES_BROWSER_RESULT; do
+            value="${!gate:-missing}"
+            echo "$gate: $value"
+            if [[ "$value" != "success" ]]; then
+              echo "::error title=CI gate::$gate must succeed; observed '$value'."
+              exit 1
+            fi
+          done
+          echo "All baseline gates passed."

@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { priceOrder } from "@/modules/orders/domain/order-pricing";
-import { orderPricingArithmetic } from "@/modules/orders/application/order-pricing-adapter";
-
+import { orderPricingArithmetic } from "@/modules/orders/infrastructure/order-pricing-adapter";
 const product = { id: "p1", wholesalePrice: "100", discountPercentage: "10", cashbackPercentage: "5" };
-
 describe("orders domain pricing", () => {
   it("calculates net prices, savings and cashback with existing rounding", () => {
     const result = priceOrder([{ productId: "p1", quantity: 2 }], [product], orderPricingArithmetic);

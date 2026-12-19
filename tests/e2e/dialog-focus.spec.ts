@@ -28,15 +28,15 @@ async function openCatalog(page: Page) {
   await page.route("**/api/products", (route) => route.fulfill({ json: { ok: true, data: [product], requestId: "e2e-products" } }));
   await page.goto("/catalog-e2e");
   await expect(page.getByText(product.name, { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "إضافة للسلة" }).click();
+  await page.getByRole("button", { name: "أضف للسلة", exact: true }).click();
 }
 
 test("ينقل التركيز إلى سلة الطلب ويعيده إلى زر الفتح عند Escape", async ({ page }) => {
   await openCatalog(page);
-  const opener = page.getByRole("button", { name: /مراجعة السلة \(1\)/ }).first();
+  const opener = page.getByRole("button", { name: "عرض السلة (1)" }).first();
   await opener.focus();
   await opener.click();
-  const dialog = page.getByRole("dialog", { name: "سلة الطلب" });
+  const dialog = page.getByRole("dialog", { name: "سلة المشتريات" });
   await expect(dialog).toBeVisible();
   await expect(page.getByRole("button", { name: "إغلاق السلة" })).toBeFocused();
   await page.keyboard.press("Escape");
@@ -46,10 +46,10 @@ test("ينقل التركيز إلى سلة الطلب ويعيده إلى زر 
 
 test("يعيد التركيز إلى زر الفتح بعد الإغلاق بزر الحوار", async ({ page }) => {
   await openCatalog(page);
-  const opener = page.getByRole("button", { name: /مراجعة السلة \(1\)/ }).first();
+  const opener = page.getByRole("button", { name: "عرض السلة (1)" }).first();
   await opener.focus();
   await opener.click();
-  const dialog = page.getByRole("dialog", { name: "سلة الطلب" });
+  const dialog = page.getByRole("dialog", { name: "سلة المشتريات" });
   const closeButton = page.getByRole("button", { name: "إغلاق السلة" });
   await expect(dialog).toBeVisible();
   await expect(closeButton).toBeFocused();
@@ -60,10 +60,10 @@ test("يعيد التركيز إلى زر الفتح بعد الإغلاق بز�
 
 test("يغلق سلة الطلب بالنقر على الخلفية ويعيد التركيز إلى زر الفتح", async ({ page }) => {
   await openCatalog(page);
-  const opener = page.getByRole("button", { name: /مراجعة السلة \(1\)/ }).first();
+  const opener = page.getByRole("button", { name: "عرض السلة (1)" }).first();
   await opener.focus();
   await opener.click();
-  const dialog = page.getByRole("dialog", { name: "سلة الطلب" });
+  const dialog = page.getByRole("dialog", { name: "سلة المشتريات" });
   await expect(dialog).toBeVisible();
   await page.locator(".drawer-layer").dispatchEvent("mousedown");
   await expect(dialog).toBeHidden();
@@ -72,18 +72,18 @@ test("يغلق سلة الطلب بالنقر على الخلفية ويعيد �
 
 test("لا يغلق سلة الطلب عند النقر داخل الحوار", async ({ page }) => {
   await openCatalog(page);
-  await page.getByRole("button", { name: /مراجعة السلة \(1\)/ }).first().click();
-  const dialog = page.getByRole("dialog", { name: "سلة الطلب" });
-  await dialog.getByRole("heading", { name: "سلة الطلب" }).click();
+  await page.getByRole("button", { name: "عرض السلة (1)" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "سلة المشتريات" });
+  await dialog.getByRole("heading", { name: "سلة المشتريات" }).click();
   await expect(dialog).toBeVisible();
 });
 
 test("يحصر Tab وShift+Tab داخل سلة الطلب", async ({ page }) => {
   await openCatalog(page);
-  await page.getByRole("button", { name: /مراجعة السلة \(1\)/ }).first().click();
-  const dialog = page.getByRole("dialog", { name: "سلة الطلب" });
+  await page.getByRole("button", { name: "عرض السلة (1)" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "سلة المشتريات" });
   const first = page.getByRole("button", { name: "إغلاق السلة" });
-  const last = page.getByRole("button", { name: "تأكيد وإرسال الطلب" });
+  const last = page.getByRole("button", { name: "تأكيد الطلب", exact: true });
   await expect(first).toBeFocused();
   await page.keyboard.press("Shift+Tab");
   await expect(last).toBeFocused();
@@ -94,11 +94,11 @@ test("يحصر Tab وShift+Tab داخل سلة الطلب", async ({ page }) => 
 
 test("يدير التركيز في حوار التأكيد المتداخل ثم يعيده إلى سلة الطلب", async ({ page }) => {
   await openCatalog(page);
-  await page.getByRole("button", { name: /مراجعة السلة \(1\)/ }).first().click();
-  const cartDialog = page.getByRole("dialog", { name: "سلة الطلب" });
+  await page.getByRole("button", { name: "عرض السلة (1)" }).first().click();
+  const cartDialog = page.getByRole("dialog", { name: "سلة المشتريات" });
   const clearButton = page.getByRole("button", { name: "تفريغ السلة" });
   await clearButton.click();
-  const confirmation = page.getByRole("alertdialog", { name: "تفريغ السلة بالكامل؟" });
+  const confirmation = page.getByRole("alertdialog", { name: "تفريغ السلة؟" });
   const cancelButton = confirmation.getByRole("button", { name: "إلغاء" });
   await expect(confirmation).toBeVisible();
   await expect(cancelButton).toBeFocused();
@@ -110,7 +110,7 @@ test("يدير التركيز في حوار التأكيد المتداخل ثم
 
 test("يقفل تمرير الصفحة أثناء الحوار ويستعيده بعد الإغلاق", async ({ page }) => {
   await openCatalog(page);
-  await page.getByRole("button", { name: /مراجعة السلة \(1\)/ }).first().click();
+  await page.getByRole("button", { name: "عرض السلة (1)" }).first().click();
   await expect.poll(() => page.evaluate(() => document.body.style.overflow)).toBe("hidden");
   await page.keyboard.press("Escape");
   await expect.poll(() => page.evaluate(() => document.body.style.overflow)).toBe("");
