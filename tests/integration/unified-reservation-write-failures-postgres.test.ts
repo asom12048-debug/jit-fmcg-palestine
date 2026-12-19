@@ -36,9 +36,8 @@ function injectAfterWrite(tx: Prisma.TransactionClient, target: Stage): Prisma.T
           const original = Reflect.get(delegate, operation, delegateReceiver) as (...args: unknown[]) => Promise<unknown>;
           if (operation !== methodName) return original;
           return async (...args: unknown[]) => {
-            const result = await Reflect.apply(original, delegate, args) as unknown;
+            await Reflect.apply(original, delegate, args);
             throw new Error(`injected failure after ${target}`);
-            return result;
           };
         },
       });
@@ -84,7 +83,7 @@ suite('unified reservation atomic rollback after every write stage (real Postgre
       await client.warehouse.delete({ where: { id: warehouse.id } });
       await client.product.delete({ where: { id: product.id } });
       await client.supplier.delete({ where: { id: supplier.id } });
-      await client.retailerStore.delete({ where: { id: store.id } });
+      await client.retailerStore.delete({ where: { ownerId: retailer.id } });
       await client.user.deleteMany({ where: { id: { in: [actor.id, retailer.id] } } });
     }
   }, 60000);
