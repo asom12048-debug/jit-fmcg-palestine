@@ -34,6 +34,15 @@ function transaction() {
  if (!fixtureTransaction) throw new Error("Delivery test requires a fixture transaction");
  return fixtureTransaction;
 }
+async function expectStatus(response: Response, expected: number) {
+  if (response.status !== expected) {
+    const body: unknown = await response.clone().json().catch(() => null);
+    const error = body && typeof body === "object" && "error" in body ? (body as { error?: unknown }).error : null;
+    const code = error && typeof error === "object" && "code" in error && typeof (error as { code?: unknown }).code === "string" ? (error as { code: string }).code : "UNKNOWN";
+    throw new Error(`Delivery API returned HTTP ${response.status}, expected ${expected}; error code: ${code}`);
+  }
+  expect(response.status).toBe(expected);
+}
 
 describeDb("assigned order delivery through the real API and PostgreSQL", () => {
  afterAll(() => db.$disconnect());
@@ -53,15 +62,15 @@ describeDb("assigned order delivery through the real API and PostgreSQL", () => 
     const confirm = (cashCollected: number) => POST(new Request(testRequest("/api/driver/confirm-delivery"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ orderId: order.id, cashCollected, idempotencyKey }) }));
     auth.userId = `unassigned-${tag}`;
     expect(await loadDriverOrderGps(shift.id)).toEqual([]);
-    expect((await confirm(125.5)).status).toBe(404);
+    await expectStatus(await confirm(125.5), 404);
     auth.userId = driver.id;
     const [stop] = await loadDriverOrderGps(shift.id);
     expect(stop?.orderId).toBe(order.id);
     expect(driverStopLinks(stop, { latitude: stop.registeredLatitude, longitude: stop.registeredLongitude }, stop.phone).gpsStatus).toBe("missing");
-    expect((await confirm(125)).status).toBe(400);
+    await expectStatus(await confirm(125), 400);
     expect((await tx.order.findUniqueOrThrow({ where: { id: order.id } })).status).toBe("LOADED_ON_VEHICLE");
-    expect((await confirm(125.5)).status).toBe(200);
-    expect((await confirm(125.5)).status).toBe(200);
+    await expectStatus(await confirm(125.5), 200);
+    await expectStatus(await confirm(125.5), 200);
     const delivered = await tx.order.findUniqueOrThrow({ where: { id: order.id } });
     expect(delivered.status).toBe("DELIVERED_PAID");
     expect(delivered.deliveredAt).toBeInstanceOf(Date);
@@ -74,7 +83,6 @@ describeDb("assigned order delivery through the real API and PostgreSQL", () => 
     expect(balance.totalCollectedCash.toFixed(2)).toBe("125.50");
     expect(await tx.cashbackLedger.count({ where: { orderId: order.id, type: "EARNED" } })).toBe(1);
     expect((await tx.retailerStore.findUniqueOrThrow({ where: { id: store.id } })).cashbackBalance.toFixed(2)).toBe("1.25");
-    // Cashback ledger entries are immutable, so undo test data without DELETE.
     throw rollback;
    }, { isolationLevel: "Serializable", timeout: 15_000 });
   } catch (error) {
