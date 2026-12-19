@@ -37,6 +37,15 @@ run_case 'PostgreSQL 14 unsupported' fail 140012 16.2 16.2
 run_case 'PostgreSQL 13 unsupported' fail 130020 16.2 16.2
 run_case 'PostgreSQL 15 supported' pass 150015 15.6 15.6
 run_case 'PostgreSQL 16 supported' pass 160004 16.4 16.4
+run_case 'PostgreSQL 17 with matching clients' pass 170004 17.4 17.4
+run_case 'PostgreSQL 18 with matching clients' pass 180002 18.2 18.2
+run_case 'PostgreSQL 19 with matching clients' pass 190000 19.0 19.0
+run_case 'newer backup clients with PostgreSQL 16' pass 160004 17.4 17.4
+run_case 'newer pg_dump with matching pg_restore' pass 170004 18.1 17.4
+run_case 'newer pg_restore with matching pg_dump' pass 170004 17.4 18.1
+run_case 'PostgreSQL 17 rejects older dump client' fail 170004 16.4 17.4
+run_case 'PostgreSQL 18 rejects older restore client' fail 180002 18.2 17.4
+run_case 'PostgreSQL 19 rejects older dump client' fail 190000 18.2 19.0
 run_case 'older pg_dump rejected' fail 160004 15.9 16.4
 run_case 'older pg_restore rejected' fail 160004 16.4 15.9
 run_case 'invalid server version rejected' fail invalid 16.4 16.4
