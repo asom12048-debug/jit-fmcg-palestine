@@ -1,0 +1,61 @@
+name: NULL lot uniqueness rehearsal PostgreSQL
+on:
+  pull_request:
+    paths:
+      - 'prisma/migration-proposals/null_lot_unique_not_distinct.sql'
+      - 'tests/integration/null-lot-unique-postgres.test.ts'
+      - '.github/workflows/null-lot-rehearsal-postgres.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  null-lot-rehearsal:
+    name: NULL lot migration rehearsal / disposable PostgreSQL
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: zawada_null_lot_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d zawada_null_lot_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/zawada_null_lot_test?schema=public
+      NULL_LOT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/zawada_null_lot_test
+      RUN_NULL_LOT_PG_TESTS: 'true'
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGDATABASE: zawada_null_lot_test
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run db:schema:merge
+      - run: npm run db:generate
+      - run: npm run db:deploy
+      - name: Verify no pre-existing duplicate NULL-lot identities
+        run: |
+          test "$(psql -Atqc 'SELECT count(*) FROM (SELECT 1 FROM "StockBalance" WHERE "lotId" IS NULL GROUP BY "locationId", "productId", bucket HAVING count(*) > 1) x')" = 0
+          test "$(psql -Atqc 'SELECT count(*) FROM (SELECT 1 FROM "FulfillmentAllocation" WHERE "lotId" IS NULL GROUP BY "fulfillmentId", "orderItemId", "locationId" HAVING count(*) > 1) x')" = 0
+      - name: Rehearse reviewed proposal only on disposable database
+        run: |
+          psql -v ON_ERROR_STOP=1 -f prisma/migration-proposals/null_lot_unique_not_distinct.sql
+          test "$(psql -Atqc 'SELECT count(*) FROM pg_index i JOIN pg_class c ON c.oid=i.indexrelid WHERE c.relname IN ('\''StockBalance_null_lot_identity_guard'\'', '\''FulfillmentAllocation_null_lot_identity_guard'\'') AND i.indisunique AND i.indnullsnotdistinct AND i.indisvalid')" = 2
+      - name: Verify duplicate NULL-lot index protection under concurrent writes
+        run: npx --no-install vitest run tests/integration/null-lot-unique-postgres.test.ts --reporter=verbose
+      - name: PostgreSQL logs on failure
+        if: failure()
+        run: docker logs "${{ job.services.postgres.id }}" 2>&1 || true
