@@ -1,0 +1,24 @@
+name: All module architecture boundaries
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  module-architecture:
+    name: All-module architecture gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Generate Prisma Client
+        run: npm run db:generate
+      - name: Enforce module boundaries and cycles
+        run: node scripts/check-module-architecture.mjs
