@@ -22,7 +22,7 @@ describe('unified reservation transaction boundary', () => {
     expect(f.tx.finalize).toHaveBeenCalledOnce();
   });
   it('returns replay without planning or writing', async () => {
-    const f = fixture({ findExisting: vi.fn(async () => ({ fulfillmentId: 'old', status: 'reserved' })) });
+    const f = fixture({ findExisting: vi.fn(async () => ({ fulfillmentId: 'old', status: 'reserved' as const })) });
     await expect(reserveOrderUnified(command, f.runner)).resolves.toMatchObject({ status: 'already_reserved' });
     expect(f.tx.plan).not.toHaveBeenCalled();
     expect(f.tx.createFulfillment).not.toHaveBeenCalled();
