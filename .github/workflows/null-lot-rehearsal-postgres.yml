@@ -5,6 +5,7 @@ on:
       - 'prisma/migration-proposals/null_lot_unique_not_distinct.sql'
       - 'tests/integration/null-lot-unique-postgres.test.ts'
       - 'tests/integration/null-lot-migration-rollback-postgres.test.ts'
+      - 'scripts/test-null-lot-backup-restore.sh'
       - '.github/workflows/null-lot-rehearsal-postgres.yml'
   workflow_dispatch:
 permissions:
@@ -57,6 +58,8 @@ jobs:
           test "$(psql -Atqc 'SELECT count(*) FROM pg_index i JOIN pg_class c ON c.oid=i.indexrelid WHERE c.relname IN ('\''StockBalance_null_lot_identity_guard'\'', '\''FulfillmentAllocation_null_lot_identity_guard'\'') AND i.indisunique AND i.indnullsnotdistinct AND i.indisvalid')" = 2
       - name: Verify concurrent uniqueness and rollback on isolated fixtures
         run: npx --no-install vitest run tests/integration/null-lot-unique-postgres.test.ts tests/integration/null-lot-migration-rollback-postgres.test.ts --reporter=verbose
+      - name: Verify synthetic backup and restore preserves inventory and indexes
+        run: bash scripts/test-null-lot-backup-restore.sh
       - name: PostgreSQL logs on failure
         if: failure()
         run: docker logs "${{ job.services.postgres.id }}" 2>&1 || true
