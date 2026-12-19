@@ -8,8 +8,6 @@ const state = vi.hoisted(() => ({ userId: "", client: null as PrismaClient | nul
 vi.mock("@/auth", () => ({ authOptions: {} }));
 vi.mock("next-auth", () => ({ getServerSession: async () => ({ user: { id: state.userId, role: "DRIVER" } }) }));
 vi.mock("@/lib/security-audit", () => ({ securityAudit: vi.fn() }));
-// A stable proxy can be imported before beforeAll; each method is resolved only
-// after the disposable database is initialized. Real Prisma transactions are used.
 vi.mock("@/lib/prisma", () => ({ prisma: new Proxy({}, {
   get(_target, key) {
     if (!state.client) throw new Error("Isolated delivery database is not initialized");
@@ -59,12 +57,20 @@ describeDb("assigned order delivery through the real API and PostgreSQL", () => 
     admin = new PrismaClient({ adapter: new PrismaPg({ connectionString: url.toString() }, { schema: "public" }) });
     await admin.$executeRawUnsafe(`CREATE SCHEMA "${schemaName}"`);
     schemaCreated = true;
-    // Deploy checked-in migrations into the isolated schema, never the base schema.
+    // db:deploy uses scripts/migrate.ts, which now explicitly sets search_path
+    // from DATABASE_URL's schema parameter before applying any migrations.
     execFileSync("npm", ["run", "db:deploy"], { env: { ...process.env, DATABASE_URL: isolatedUrl.toString() }, stdio: "pipe", timeout: 120_000 });
     state.client = new PrismaClient({ adapter: new PrismaPg({ connectionString: isolatedUrl.toString() }, { schema: schemaName }) });
     await state.client.$connect();
-    const tables = await state.client.$queryRawUnsafe<Array<{ name: string }>>(`SELECT table_name AS name FROM information_schema.tables WHERE table_schema = '${schemaName}' AND table_name IN ('User', 'Order', 'CashTransaction', 'CashbackLedger')`);
+    const tables = await state.client.$queryRaw<Array<{ name: string }>>`
+      SELECT table_name AS name FROM information_schema.tables
+      WHERE table_schema = ${schemaName}
+        AND table_name IN ('User', 'Order', 'CashTransaction', 'CashbackLedger')`;
     expect(new Set(tables.map(row => row.name))).toEqual(new Set(["User", "Order", "CashTransaction", "CashbackLedger"]));
+    const migration = await state.client.$queryRaw<Array<{ count: bigint }>>`
+      SELECT COUNT(*)::bigint AS count FROM information_schema.tables
+      WHERE table_schema = ${schemaName} AND table_name = '_AppMigration'`;
+    expect(migration[0]?.count).toBe(1n);
   }, 150_000);
 
   afterAll(async () => {
