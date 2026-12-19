@@ -1,0 +1,5 @@
+# Durable reservation identity integration gate
+
+Implemented: canonical fingerprint, transaction-scoped claim/complete functions and unique-key SQL migration proposal. `claimReservationIdentity` uses parameterized Prisma raw templates and relies on unique constraints. It must be invoked inside the same Serializable transaction as fulfillment and stock writes; complete the identity before commit. A transaction rollback removes the identity claim and all inventory changes together.
+
+**Not yet wired into the production Orders route or unified Prisma adapter.** The proposal is outside `prisma/migrations` and has not been deployed. Do not switch the writer before a reviewed migration, backfill/reconciliation strategy for legacy fulfillments, and an end-to-end PostgreSQL test demonstrating concurrent identical-key replay and changed-payload conflict. In particular, replace the adapter's existing movement-key prefix replay lookup with persisted identity verification when wiring this feature. Never treat a missing legacy identity as a successful replay.

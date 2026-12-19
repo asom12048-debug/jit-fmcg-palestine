@@ -3,6 +3,7 @@ import { apiError, HttpError, requireRole } from "@/lib/authorize";
 import { prisma } from "@/lib/prisma";
 import { isPrismaCode, withTransactionRetry } from "@/lib/prisma-errors";
 import { incrementStockBalance } from "@/lib/stock-balance";
+import { reserveViaUnifiedOrdersRoute, unifiedOrdersCutoverEnabled } from "@/modules/inventory/infrastructure/unified-orders-route-cutover";
 import { z } from "zod";
 
 const id = z.string().cuid();
@@ -15,8 +16,9 @@ export async function POST(request: Request, context: { params: Promise<{ orderI
     const { orderId: rawOrderId } = await context.params;
     const orderId = id.parse(rawOrderId);
     const input = inputSchema.parse(await request.json());
-    // Retry the entire serializable transaction, never an individual stock update.
-    // Re-reading balances on each attempt ensures no stale allocation is reused.
+    // Exactly one writer per request. Unified mode fails closed and never falls back.
+    if (unifiedOrdersCutoverEnabled()) return reserveViaUnifiedOrdersRoute(request, { orderId, warehouseId: input.warehouseId, actorId: session.user.id, idempotencyKey: input.idempotencyKey });
+    // Existing production writer remains the default until the migration and parity gates pass.
     let result;
     try {
       result = await withTransactionRetry(() => prisma.$transaction(async transaction => {
