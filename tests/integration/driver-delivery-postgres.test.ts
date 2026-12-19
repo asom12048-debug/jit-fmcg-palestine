@@ -8,13 +8,15 @@ const state = vi.hoisted(() => ({ userId: "", client: null as PrismaClient | nul
 vi.mock("@/auth", () => ({ authOptions: {} }));
 vi.mock("next-auth", () => ({ getServerSession: async () => ({ user: { id: state.userId, role: "DRIVER" } }) }));
 vi.mock("@/lib/security-audit", () => ({ securityAudit: vi.fn() }));
-// The route and the fixture use the same database, but each API request starts
-// its own real transaction. Do not emulate nested transactions with SAVEPOINTs:
-// PostgreSQL serialization failures require retrying the entire transaction.
-vi.mock("@/lib/prisma", () => ({ get prisma() {
-  if (!state.client) throw new Error("Isolated delivery database has not been initialized");
-  return state.client;
-} }));
+// A stable proxy can be imported before beforeAll; each method is resolved only
+// after the disposable database is initialized. Real Prisma transactions are used.
+vi.mock("@/lib/prisma", () => ({ prisma: new Proxy({}, {
+  get(_target, key) {
+    if (!state.client) throw new Error("Isolated delivery database is not initialized");
+    const value = Reflect.get(state.client, key, state.client);
+    return typeof value === "function" ? value.bind(state.client) : value;
+  },
+}) }));
 import { POST } from "../../src/app/api/driver/confirm-delivery/route";
 import { loadDriverOrderGps } from "@/lib/driver-order-gps";
 import { driverStopLinks } from "@/lib/driver-stop-links";
@@ -23,6 +25,20 @@ const describeDb = process.env.RUN_DB_TESTS === "true" ? describe : describe.ski
 const baseUrl = process.env.DATABASE_URL;
 const schemaName = `delivery_test_${crypto.randomUUID().replaceAll("-", "")}`;
 let admin: PrismaClient | undefined;
+let schemaCreated = false;
+
+function validateTestDatabase(value: string) {
+  const url = new URL(value);
+  const database = decodeURIComponent(url.pathname.slice(1));
+  if (url.protocol !== "postgresql:" && url.protocol !== "postgres:") throw new Error("Expected PostgreSQL test database");
+  if (!["localhost", "127.0.0.1", "::1"].includes(url.hostname) || database !== "jit_fmcg_test") {
+    throw new Error("Delivery test requires local jit_fmcg_test database; refusing schema mutations");
+  }
+  if (url.searchParams.get("schema") && url.searchParams.get("schema") !== "public") throw new Error("Unexpected base schema");
+  if (url.searchParams.has("sslmode") && url.searchParams.get("sslmode") !== "disable") throw new Error("SSL database connections are not permitted in disposable tests");
+  if (!/^delivery_test_[a-f0-9]{32}$/.test(schemaName)) throw new Error("Unsafe test schema identifier");
+  return url;
+}
 
 async function expectStatus(response: Response, expected: number) {
   if (response.status !== expected) {
@@ -37,25 +53,28 @@ async function expectStatus(response: Response, expected: number) {
 describeDb("assigned order delivery through the real API and PostgreSQL", () => {
   beforeAll(async () => {
     if (!baseUrl) throw new Error("DATABASE_URL is required for PostgreSQL delivery integration tests");
-    const url = new URL(baseUrl);
-    // This test creates and drops a schema; never run it against a remote database.
-    if (!(["localhost", "127.0.0.1", "::1"].includes(url.hostname))) throw new Error("Delivery integration tests require a local disposable PostgreSQL database");
-    const isolatedUrl = new URL(baseUrl);
+    const url = validateTestDatabase(baseUrl);
+    const isolatedUrl = new URL(url);
     isolatedUrl.searchParams.set("schema", schemaName);
-    admin = new PrismaClient({ adapter: new PrismaPg({ connectionString: baseUrl }) });
+    admin = new PrismaClient({ adapter: new PrismaPg({ connectionString: url.toString() }, { schema: "public" }) });
     await admin.$executeRawUnsafe(`CREATE SCHEMA "${schemaName}"`);
-    // Use the checked-in migrations, never db push or a production schema reset.
+    schemaCreated = true;
+    // Deploy checked-in migrations into the isolated schema, never the base schema.
     execFileSync("npm", ["run", "db:deploy"], { env: { ...process.env, DATABASE_URL: isolatedUrl.toString() }, stdio: "pipe", timeout: 120_000 });
     state.client = new PrismaClient({ adapter: new PrismaPg({ connectionString: isolatedUrl.toString() }, { schema: schemaName }) });
     await state.client.$connect();
+    const tables = await state.client.$queryRawUnsafe<Array<{ name: string }>>(`SELECT table_name AS name FROM information_schema.tables WHERE table_schema = '${schemaName}' AND table_name IN ('User', 'Order', 'CashTransaction', 'CashbackLedger')`);
+    expect(new Set(tables.map(row => row.name))).toEqual(new Set(["User", "Order", "CashTransaction", "CashbackLedger"]));
   }, 150_000);
 
   afterAll(async () => {
     state.userId = "";
-    await state.client?.$disconnect();
-    state.client = null;
-    try { if (admin) await admin.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`); }
-    finally { await admin?.$disconnect(); }
+    try { await state.client?.$disconnect(); }
+    finally {
+      state.client = null;
+      try { if (admin && schemaCreated) await admin.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`); }
+      finally { await admin?.$disconnect(); }
+    }
   }, 30_000);
 
   it("rejects unassigned drivers and incorrect cash, delivers once and preserves balances", async () => {
