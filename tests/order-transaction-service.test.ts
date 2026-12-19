@@ -2,10 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import { createOrderService } from "@/modules/orders/application/order-service";
 import type { OrderRepository } from "@/modules/orders/application/order-repository-port";
 import type { OrderTransaction, OrderTransactionRunner } from "@/modules/orders/application/order-transaction-port";
+import { orderPricingArithmetic } from "@/modules/orders/infrastructure/order-pricing-adapter";
 
 type Order = { id: string };
-const input = { idempotencyKey: "key-1", redeemCashback: false, items: [{ productId: "p1", quantity: 2 }] } as Parameters<ReturnType<typeof createOrderService<Order>>["createOrder"]>[1];
-
+const input = { idempotencyKey: "key-1", redeemCashback: false, items: [{ productId: "p1", quantity: 2 }] };
 function fixture(redeemCashback = false) {
   const transaction: OrderTransaction<Order> = {
     findStoreByOwner: vi.fn(async () => ({ id: "store-1", isActive: true, dailyOrderLimit: 5, orderCooldownMinutes: 0, maxDailySpend: "1000", cashbackBalance: "10" })),
@@ -18,17 +18,15 @@ function fixture(redeemCashback = false) {
     redeemReward: vi.fn(async () => true),
   };
   const runner: OrderTransactionRunner<Order> = { withTransaction: vi.fn(work => work(transaction)) };
-  const repository: OrderRepository<Order> = { create: vi.fn(async () => { throw new Error("legacy path must not run"); }), list: vi.fn(async () => []) };
-  return { transaction, runner, repository, service: createOrderService(repository, runner), command: { ...input, redeemCashback } };
+  const repository: OrderRepository<Order> = { list: vi.fn(async () => []) };
+  return { transaction, runner, repository, service: createOrderService(repository, runner, orderPricingArithmetic), command: { ...input, redeemCashback } };
 }
-
 describe("orders transaction-scoped application orchestration", () => {
   it("creates an order with the scoped transaction and preserves pricing", async () => {
-    const { service, command, transaction, repository, runner } = fixture();
+    const { service, command, transaction, runner } = fixture();
     await expect(service.createOrder("owner-1", command)).resolves.toEqual({ order: { id: "order-1" }, replayed: false });
     expect(runner.withTransaction).toHaveBeenCalledTimes(1);
     expect(transaction.insertOrder).toHaveBeenCalledWith(expect.objectContaining({ subtotalAmount: "180", totalDiscountSaved: "20", finalPayableCod: "180", retailerId: "store-1" }));
-    expect(repository.create).not.toHaveBeenCalled();
     expect(transaction.redeemReward).not.toHaveBeenCalled();
   });
   it("replays a matching order without inserting or debiting", async () => {

@@ -20,7 +20,7 @@ const database = enabled ? new PrismaClient({ adapter: new PrismaPg({ connection
 
 (enabled ? describe : describe.skip)("INV-03 independent concurrent loads of shared picked stock", () => {
   afterAll(async () => { await database?.$disconnect(); });
-  it("loads two distinct orders once each and conserves the shared picked balance", async () => {
+  it("loads two distinct orders once each, accepts exact replay and rejects changed key", async () => {
     const db = database!, tag = randomUUID();
     const admin = await db.user.create({ data: { role: "ADMIN", name: "Test admin", email: `admin-${tag}@test.invalid`, passwordHash: "fixture-only" } });
     session.id = admin.id;
@@ -38,9 +38,10 @@ const database = enabled ? new PrismaClient({ adapter: new PrismaPg({ connection
       orders.push(order);
     }
     await db.stockBalance.create({ data: { warehouseId: warehouse.id, locationId: location.id, productId: product.id, bucket: "PICKED", quantity: 12 } });
-    // This database is disposable; immutable ledgers are never deleted or modified.
+    // Distinct stable keys per operation: replay must reuse its original key.
+    const keys = new Map(orders.map(order => [order.id, randomUUID()]));
     try {
-      const invoke = (orderId: string) => load(new Request(testRequest(`/api/admin/warehouse/orders/${orderId}/load`), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ warehouseId: warehouse.id, driverId: driver.id, idempotencyKey: randomUUID() }) }), { params: Promise.resolve({ orderId }) });
+      const invoke = (orderId: string, idempotencyKey = keys.get(orderId)!) => load(new Request(testRequest(`/api/admin/warehouse/orders/${orderId}/load`), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ warehouseId: warehouse.id, driverId: driver.id, idempotencyKey }) }), { params: Promise.resolve({ orderId }) });
       const responses = await Promise.all(orders.map(order => invoke(order.id)));
       expect(responses.map(response => response.status)).toEqual([200, 200]);
       expect(await db.deliveryStop.count({ where: { orderId: { in: orders.map(order => order.id) } } })).toBe(2);
@@ -56,6 +57,7 @@ const database = enabled ? new PrismaClient({ adapter: new PrismaPg({ connection
       expect(movements.filter(movement => movement.bucket === "PICKED").reduce((total, movement) => total + movement.quantity, 0)).toBe(-12);
       expect(movements.filter(movement => movement.bucket === "LOADED").reduce((total, movement) => total + movement.quantity, 0)).toBe(12);
       expect((await invoke(orders[0].id)).status).toBe(200);
+      expect((await invoke(orders[0].id, randomUUID())).status).toBe(409);
       expect(await db.stockMovement.count({ where: { warehouseId: warehouse.id, type: "LOAD" } })).toBe(4);
     } finally {
       session.id = "";

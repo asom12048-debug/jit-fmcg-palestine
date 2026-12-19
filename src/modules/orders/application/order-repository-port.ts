@@ -1,7 +1,4 @@
-import type { CreateOrderInput } from "./order-service";
-
-/** Persistence-agnostic contract owned by the application layer. */
+/** Read-side persistence port. Writes are exclusively transaction-scoped. */
 export interface OrderRepository<TOrder> {
-  create(ownerId: string, input: CreateOrderInput): Promise<{ order: TOrder; replayed: boolean }>;
   list(role: "RETAILER" | "ADMIN", ownerId: string): Promise<TOrder[]>;
 }
