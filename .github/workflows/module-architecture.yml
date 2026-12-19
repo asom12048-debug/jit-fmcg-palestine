@@ -26,3 +26,5 @@ jobs:
         run: node scripts/test-module-architecture-mutations.mjs
       - name: Reject transitive private cross-domain imports through shared helpers
         run: node scripts/test-transitive-domain-boundary-mutation.mjs
+      - name: Verify domain generator isolation and safety
+        run: node --test scripts/generate-domain.test.mjs
