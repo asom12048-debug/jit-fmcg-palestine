@@ -1,0 +1,39 @@
+name: Inventory PostgreSQL reservation regression
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inventory-postgres:
+    name: Inventory reservation concurrency / PostgreSQL
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: inventory_test
+          POSTGRES_PASSWORD: inventory_test_only
+          POSTGRES_DB: inventory_disposable
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U inventory_test -d inventory_disposable"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      RUN_INVENTORY_PG_TESTS: 'true'
+      INVENTORY_TEST_DATABASE_URL: postgresql://inventory_test:inventory_test_only@127.0.0.1:5432/inventory_disposable
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Run isolated inventory concurrency and idempotency tests
+        run: npx --no-install vitest run src/modules/inventory/infrastructure/postgres-reservation.integration.test.ts
