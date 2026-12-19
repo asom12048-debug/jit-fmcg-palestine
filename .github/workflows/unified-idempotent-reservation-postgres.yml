@@ -60,11 +60,17 @@ jobs:
           npm run db:generate
       - name: Apply existing migrations to disposable PostgreSQL
         run: npm run db:deploy
-      - name: Apply reviewed identity proposal ONLY to disposable CI database
+      - name: Apply identity proposal ONLY to disposable CI database
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGDATABASE: zawada_idempotency_test
+          PGUSER: postgres
+          PGPASSWORD: postgres
         run: |
           test "$RUN_IDEMPOTENT_RESERVATION_DB_TESTS" = true
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/migration-proposals/reservation_idempotency_identity.sql
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atqc 'SELECT to_regclass('\''public."ReservationIdempotency"'\'') IS NOT NULL' | grep -qx t
+          psql -v ON_ERROR_STOP=1 -f prisma/migration-proposals/reservation_idempotency_identity.sql
+          psql -v ON_ERROR_STOP=1 -Atqc "SELECT to_regclass('public.\"ReservationIdempotency\"') IS NOT NULL" | grep -qx t
       - name: Execute actual unified reservation and concurrency tests without skipping
         run: |
           npx --no-install vitest run tests/integration/unified-idempotent-reservation-postgres.test.ts tests/integration/reservation-idempotency-concurrency-postgres.test.ts --reporter=verbose
