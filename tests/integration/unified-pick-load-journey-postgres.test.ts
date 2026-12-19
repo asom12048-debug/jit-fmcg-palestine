@@ -38,7 +38,7 @@ suite('Unified RESERVE -> PICK -> LOAD API journey on disposable PostgreSQL', ()
     await client.stockBalance.create({ data: { warehouseId: warehouse.id, locationId: location.id, productId: product.id, bucket: 'AVAILABLE', quantity: 5 } });
     const order = await client.order.create({ data: { idempotencyKey: randomUUID(), retailerId: store.id, subtotalAmount: 4, totalDiscountSaved: 0, totalCashbackEarned: 0, redeemedCashback: 0, finalPayableCod: 4, items: { create: { productId: product.id, quantity: 4, unitWholesalePrice: 1, appliedDiscountPct: 0, unitNetPrice: 1, cashbackPct: 0, earnedCashbackAmount: 0 } } } });
     const keys = { reserve: randomUUID(), pick: randomUUID(), load: randomUUID() };
-    const call = (handler: typeof reserve, body: object) => handler(new Request(`http://<scrubbed-url-domain>/api/admin/warehouse/orders/$%7Border.id%7D/action%60, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }), { params: Promise.resolve({ orderId: order.id }) });
+    const call = (handler: typeof reserve, body: object) => handler(new Request('http://<scrubbed-url-domain>/api/admin/warehouse/orders/' + order.id + '/action', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }), { params: Promise.resolve({ orderId: order.id }) });
     try {
       const reserved = await call(reserve, { warehouseId: warehouse.id, idempotencyKey: keys.reserve });
       expect(reserved.status).toBe(200);
@@ -65,6 +65,7 @@ suite('Unified RESERVE -> PICK -> LOAD API journey on disposable PostgreSQL', ()
     } finally {
       await client.$executeRaw`DELETE FROM "ReservationIdempotency" WHERE "orderId" = ${order.id}`;
       await client.stockMovement.deleteMany({ where: { warehouseId: warehouse.id } });
+      await client.deliveryItem.deleteMany({ where: { stop: { orderId: order.id } } });
       await client.deliveryStop.deleteMany({ where: { orderId: order.id } });
       await client.deliveryRun.deleteMany({ where: { warehouseId: warehouse.id } });
       await client.fulfillmentAllocation.deleteMany({ where: { fulfillment: { orderId: order.id } } });
