@@ -25,7 +25,7 @@ const database = enabled ? new PrismaClient({ adapter: new PrismaPg({ connection
 
 describeDb("actual warehouse load API: concurrent same-order requests", () => {
   afterAll(async () => { await database?.$disconnect(); });
-  it("creates one driver custody and one balanced stock transfer despite simultaneous requests", async () => {
+  it("creates one driver custody, accepts same-key replay and rejects changed-key replay", async () => {
     const db = database!, tag = randomUUID();
     const admin = await db.user.create({ data: { role: "ADMIN", name: "Test admin", email: `admin-${tag}@test.invalid`, passwordHash: "fixture-only" } });
     session.id = admin.id;
@@ -40,8 +40,9 @@ describeDb("actual warehouse load API: concurrent same-order requests", () => {
     const fulfillment = await db.orderFulfillment.create({ data: { orderId: order.id, warehouseId: warehouse.id, status: "PICKED", allocations: { create: { orderItemId: order.items[0].id, productId: product.id, locationId: location.id, reservedQuantity: 7, pickedQuantity: 7 } } } });
     await db.stockBalance.create({ data: { warehouseId: warehouse.id, locationId: location.id, productId: product.id, bucket: "PICKED", quantity: 7 } });
     try {
-      const invoke = (key: string) => loadOrder(new Request(testRequest(`/api/admin/warehouse/orders/${order.id}/load`), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ warehouseId: warehouse.id, driverId: driver.id, idempotencyKey: key }) }), { params: Promise.resolve({ orderId: order.id }) });
-      const responses = await Promise.all([invoke(randomUUID()), invoke(randomUUID())]);
+      const key = randomUUID();
+      const invoke = (idempotencyKey: string) => loadOrder(new Request(testRequest(`/api/admin/warehouse/orders/${order.id}/load`), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ warehouseId: warehouse.id, driverId: driver.id, idempotencyKey }) }), { params: Promise.resolve({ orderId: order.id }) });
+      const responses = await Promise.all([invoke(key), invoke(key)]);
       expect(responses.map(response => response.status).sort()).toEqual([200, 200]);
       const stop = await db.deliveryStop.findUnique({ where: { orderId: order.id }, include: { deliveredItems: true, run: true } });
       expect(stop).not.toBeNull();
@@ -58,8 +59,8 @@ describeDb("actual warehouse load API: concurrent same-order requests", () => {
       expect(movements).toHaveLength(2);
       expect(movements.map(movement => movement.quantity).sort((a, b) => a - b)).toEqual([-7, 7]);
       expect(movements.every(movement => movement.referenceId === stop!.runId)).toBe(true);
-      const replay = await invoke(randomUUID());
-      expect(replay.status).toBe(200);
+      expect((await invoke(key)).status).toBe(200);
+      expect((await invoke(randomUUID())).status).toBe(409);
       expect(await db.stockMovement.count({ where: { warehouseId: warehouse.id, type: "LOAD" } })).toBe(2);
       expect(await db.deliveryRun.count({ where: { warehouseId: warehouse.id } })).toBe(1);
     } finally {

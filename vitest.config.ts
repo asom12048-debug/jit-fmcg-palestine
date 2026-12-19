@@ -12,7 +12,9 @@ export default defineConfig({
     globals: true,
     clearMocks: true,
     restoreMocks: true,
-    include: ["tests/**/*.test.ts"],
+    // Include domain tests as well as the existing root test suite.
+    // PostgreSQL integration tests opt in to a disposable database via env flags.
+    include: ["tests/**/*.test.ts", "src/modules/**/*.test.ts"],
     coverage: {
       ...sharedCoverage,
       include: ["src/lib/**/*.ts", "src/app/api/**/*.ts"],

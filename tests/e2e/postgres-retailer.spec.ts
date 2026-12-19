@@ -11,9 +11,10 @@ test("loads the retailer catalog from PostgreSQL without API mocks", async ({ pa
   expect(payload.ok).toBe(true);
   expect(Array.isArray(payload.data)).toBe(true);
   expect(payload.data.length).toBeGreaterThan(0);
-  await expect(page.getByRole("button", { name: "إضافة للسلة" }).first()).toBeVisible();
-  await page.getByRole("button", { name: "إضافة للسلة" }).first().click();
-  await expect(page.getByRole("button", { name: /مراجعة السلة \(1\)/ })).toBeVisible();
+  const add = page.getByRole("button", { name: "أضف للسلة", exact: true }).first();
+  await expect(add).toBeVisible();
+  await add.click();
+  await expect(page.getByRole("button", { name: "عرض السلة (1)" })).toBeVisible();
 });
 
 async function captureMobile(page: Page, info: TestInfo, name: string) {

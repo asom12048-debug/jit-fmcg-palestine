@@ -4,6 +4,7 @@ import { apiError, HttpError, requireRole } from "@/lib/authorize";
 import { prisma } from "@/lib/prisma";
 import { isPrismaCode, withTransactionRetry } from "@/lib/prisma-errors";
 import { incrementStockBalance } from "@/lib/stock-balance";
+import { assertWarehouseOperationReplay } from "@/modules/inventory/infrastructure/warehouse-operation-replay";
 import { z } from "zod";
 
 const id = z.string().cuid();
@@ -16,8 +17,6 @@ export async function POST(request: Request, context: { params: Promise<{ orderI
     const { orderId: rawOrderId } = await context.params;
     const orderId = id.parse(rawOrderId);
     const input = schema.parse(await request.json());
-    // Retry the entire transaction so allocations, stock balances, and assignment are re-read.
-    // A failed Serializable attempt rolls back the run and all inventory movements together.
     let result;
     try {
       result = await withTransactionRetry(() => prisma.$transaction(async tx => {
@@ -26,6 +25,9 @@ export async function POST(request: Request, context: { params: Promise<{ orderI
         if (fulfillment.status === "LOADED") {
           const stop = await tx.deliveryStop.findUnique({ where: { orderId }, select: { runId: true, run: { select: { driverId: true, warehouseId: true } } } });
           if (!stop || stop.run.driverId !== input.driverId || stop.run.warehouseId !== input.warehouseId) throw new HttpError(409, "WAREHOUSE_LOAD_ASSIGNMENT_CONFLICT");
+          try {
+            await assertWarehouseOperationReplay(tx, { operation: 'LOAD', orderId, runId: stop.runId, actorId: session.user.id, idempotencyKey: input.idempotencyKey, allocationCount: fulfillment.allocations.length });
+          } catch { throw new HttpError(409, "LOAD_IDEMPOTENCY_CONFLICT"); }
           return { fulfillment: { id: fulfillment.id, status: fulfillment.status }, runId: stop.runId, replayed: true };
         }
         if (fulfillment.status !== "PICKED") throw new HttpError(409, "INVALID_STATE");

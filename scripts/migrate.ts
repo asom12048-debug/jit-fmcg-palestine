@@ -5,9 +5,17 @@ import path from "node:path";
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) throw new Error("DATABASE_URL is required");
 
+const url = new URL(connectionString);
+const schema = url.searchParams.get("schema") ?? "public";
+// The pg driver does not interpret Prisma's `schema` URL parameter as a
+// PostgreSQL search_path. Explicitly select the same schema for migrations.
+if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(schema)) throw new Error("Invalid PostgreSQL schema identifier");
 const client = new Client({ connectionString });
 await client.connect();
 try {
+  await client.query(`SET search_path TO "${schema.replaceAll('"', '""')}"`);
+  const current = await client.query<{ current_schema: string | null }>("SELECT current_schema() AS current_schema");
+  if (current.rows[0]?.current_schema !== schema) throw new Error(`Migration schema mismatch: expected ${schema}`);
   await client.query(`CREATE TABLE IF NOT EXISTS "_AppMigration" (
     "name" TEXT PRIMARY KEY,
     "appliedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW()
