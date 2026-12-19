@@ -1,13 +1,12 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-// Mutations are isolated in a temporary repository copy, never in the checkout.
+// The fixture is temporary, uniquely named, and removed after every scenario.
+// Never run concurrently with another architecture scan in the same checkout.
 const root = process.cwd();
-const scratch = mkdtempSync(join(tmpdir(), 'zawada-architecture-'));
-const moduleRoot = resolve(root, 'src/modules');
-const mutationRoot = join(moduleRoot, '__architecture_mutation_test__');
+const mutationRoot = resolve(root, 'src/modules/__architecture_mutation_test__');
+if (existsSync(mutationRoot)) throw new Error('Mutation fixture path already exists; refusing to overwrite it');
 const cases = [
   { name: 'direct Prisma import', files: { 'domain/value.ts': "import { PrismaClient } from '@prisma/client';\nexport type Value = PrismaClient;\n" }, expected: 'Domain boundary' },
   { name: 'dynamic Prisma import', files: { 'application/run.ts': "export async function run() { return import('@/lib/prisma'); }\n" }, expected: 'Application boundary' },
@@ -16,11 +15,9 @@ const cases = [
   { name: 'import cycle', files: { 'infrastructure/a.ts': "import './b';\n", 'infrastructure/b.ts': "import './a';\n" }, expected: 'Import cycle' },
   { name: 'nonliteral dynamic import', files: { 'application/run.ts': "export async function run(name: string) { return import(name); }\n" }, expected: 'Nonliteral dynamic import' },
 ];
-
 try {
-  // Fail if the temporary module name already exists; never remove user code.
   for (const scenario of cases) {
-    mkdirSync(mutationRoot, { recursive: false });
+    mkdirSync(mutationRoot);
     try {
       for (const [path, content] of Object.entries(scenario.files)) {
         const destination = join(mutationRoot, path);
@@ -42,5 +39,5 @@ try {
     }
   }
 } finally {
-  rmSync(scratch, { recursive: true, force: true });
+  if (existsSync(mutationRoot)) rmSync(mutationRoot, { recursive: true, force: true });
 }
