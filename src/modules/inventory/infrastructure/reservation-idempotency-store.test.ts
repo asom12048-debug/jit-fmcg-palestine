@@ -5,7 +5,8 @@ import { reservationFingerprint } from '../domain/reservation-idempotency';
 const identity = { orderId: 'o', warehouseId: 'w', actorId: 'a', idempotencyKey: 'k', items: [{ orderItemId: 'i', productId: 'p', quantity: 2 }] };
 function tx(inserted: number, rows: unknown[] = []): ReservationIdentityTx {
   const execute = vi.fn(async () => inserted);
-  const query = vi.fn(async <T = unknown>(_query: TemplateStringsArray, ..._values: unknown[]): Promise<T> => rows as T);
+  // Vitest vi.fn erases generic call signatures. Preserve the contract directly.
+  const query: ReservationIdentityTx['$queryRaw'] = async <T = unknown>(_query: TemplateStringsArray, ..._values: unknown[]): Promise<T> => rows as T;
   return { $executeRaw: execute, $queryRaw: query };
 }
 describe('durable reservation identity claim', () => {
