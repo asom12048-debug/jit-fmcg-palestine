@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import { Prisma, PrismaClient } from '@/generated/prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
+import { withTransactionRetry } from '@/lib/prisma-errors';
 import { reserveOrderUnified } from '../../src/modules/inventory/application/unified-reservation';
 import { PrismaOrdersReservationAdapter } from '../../src/modules/inventory/infrastructure/prisma-orders-reservation-adapter';
 
@@ -61,9 +62,14 @@ suite('unified reservation atomic rollback after every write stage (real Postgre
     const order = await client.order.create({ data: { idempotencyKey: randomUUID(), retailerId: store.id, subtotalAmount: 4, totalDiscountSaved: 0, totalCashbackEarned: 0, redeemedCashback: 0, finalPayableCod: 4, items: { create: { productId: product.id, quantity: 4, unitWholesalePrice: 1, appliedDiscountPct: 0, unitNetPrice: 1, cashbackPct: 0, earnedCashbackAmount: 0 } } } });
     try {
       const runner = {
-        serializable: <T>(work: (adapter: PrismaOrdersReservationAdapter) => Promise<T>): Promise<T> => client.$transaction(
-          tx => work(new PrismaOrdersReservationAdapter(injectAfterWrite(tx, stage))),
-          { isolationLevel: 'Serializable' },
+        // Retry the *entire* transaction only for P2034, as the production runner does.
+        // The injected non-retryable error must still propagate and prove rollback.
+        serializable: <T>(work: (adapter: PrismaOrdersReservationAdapter) => Promise<T>): Promise<T> => withTransactionRetry(
+          () => client.$transaction(
+            tx => work(new PrismaOrdersReservationAdapter(injectAfterWrite(tx, stage))),
+            { isolationLevel: 'Serializable' },
+          ),
+          { maxAttempts: 5, baseDelayMs: 50, jitterMs: 50 },
         ),
       };
       await expect(reserveOrderUnified({ orderId: order.id, warehouseId: warehouse.id, actorId: actor.id, idempotencyKey: randomUUID() }, runner)).rejects.toThrow(`injected failure after ${stage}`);
