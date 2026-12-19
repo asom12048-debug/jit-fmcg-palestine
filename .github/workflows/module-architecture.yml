@@ -22,3 +22,5 @@ jobs:
         run: npm run db:generate
       - name: Enforce module boundaries and cycles
         run: node scripts/check-module-architecture.mjs
+      - name: Prove the gate rejects deliberate architecture violations
+        run: node scripts/test-module-architecture-mutations.mjs
