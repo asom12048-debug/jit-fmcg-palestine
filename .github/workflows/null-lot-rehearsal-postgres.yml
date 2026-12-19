@@ -7,6 +7,7 @@ on:
       - 'tests/integration/null-lot-migration-rollback-postgres.test.ts'
       - 'scripts/test-null-lot-backup-restore.sh'
       - 'scripts/check-null-lot-postgres-version.sh'
+      - 'scripts/test-null-lot-postgres-version.sh'
       - '.github/workflows/null-lot-rehearsal-postgres.yml'
   workflow_dispatch:
 permissions:
@@ -45,6 +46,8 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - name: Reject unsupported PostgreSQL and backup tool versions
+        run: bash scripts/test-null-lot-postgres-version.sh
       - name: Verify PostgreSQL server and backup client compatibility
         run: bash scripts/check-null-lot-postgres-version.sh
       - run: npm ci --no-audit --no-fund
